@@ -267,7 +267,7 @@ body.splash-active{overflow:hidden;height:100dvh}
   </div>
   <div class="form-field"><label>Description *</label><textarea id="launchDesc" rows="2" placeholder="Coin description..."></textarea></div>
   <div class="form-field">
-    <label>Coin Image * (Auto-uploads to GitHub)</label>
+    <label>Coin Image * (Uploads to GitHub)</label>
     <div style="display:flex;gap:10px;align-items:center;">
       <img id="launchImgPreview" class="img-preview hidden" alt="Logo" />
       <div style="flex:1;display:flex;flex-direction:column;gap:6px;">
@@ -378,14 +378,11 @@ document.addEventListener("contextmenu",(e)=>{const t=e.target?.tagName;if(t!=="
 document.addEventListener("selectstart",(e)=>{const t=e.target?.tagName;if(t!=="INPUT"&&t!=="TEXTAREA")e.preventDefault();});
 document.addEventListener("copy",(e)=>{const t=e.target?.tagName;if(t!=="INPUT"&&t!=="TEXTAREA")e.preventDefault();});
 
-const APP_NAME="Baby Tasting Trading Coin",APP_SHORT_NAME="BTC",APP_ORIGIN="https://babytastingtradingcoin.vercel.app";
-const BOT_USERNAME="BabyTastingTradingCoinBot",CHANNEL_LINK="https://t.me/BabyTastingTradingCoin",CHANNEL_USERNAME="@BabyTastingTradingCoin";
+const APP_SHORT_NAME="BTC",APP_ORIGIN="https://babytastingtradingcoin.vercel.app",BOT_USERNAME="BabyTastingTradingCoinBot",CHANNEL_LINK="https://t.me/BabyTastingTradingCoin";
 const FEE_WALLET="UQA_K6VSclA8Ju8UVlLmwnzhMCmu-esCtpUnmPsmG0Ts6GJM",SWAP_FEE_BPS=100,LAUNCH_FEE_TON=0.30,MAX_SELL_IMPACT_PCT=15;
-const API_BASE=window.location.protocol==="https:"?"":APP_ORIGIN;
-const UPLOAD_IMAGE_API=`${API_BASE}/api/upload-image`,TG_POST_API=`${API_BASE}/api/tg-post`,MINI_APP_BASE_LINK=`https://t.me/${BOT_USERNAME}`;
+const API_BASE=window.location.protocol==="https:"?"":APP_ORIGIN,UPLOAD_IMAGE_API=`${API_BASE}/api/upload-image`,TG_POST_API=`${API_BASE}/api/tg-post`,MINI_APP_BASE_LINK=`https://t.me/${BOT_USERNAME}`;
 const TON_NATIVE="EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c",DEDUST_MAINNET_NATIVE_VAULT="EQDa4VOnTYlLvDJ0gZjNYm5PXfSmmtL6Vs6A_CZEtXCNICq_";
-const MANIFEST_URL=window.location.protocol==="https:"?new URL("tonconnect-manifest.json",window.location.href).href:`${APP_ORIGIN}/tonconnect-manifest.json`;
-const TON_CORE_VER="0.59.0",TON_TON_VER="15.1.0";
+const MANIFEST_URL=window.location.protocol==="https:"?new URL("tonconnect-manifest.json",window.location.href).href:`${APP_ORIGIN}/tonconnect-manifest.json`,TON_CORE_VER="0.59.0",TON_TON_VER="15.1.0";
 
 const safeJsonGet=(k,fb)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):fb;}catch{return fb;}};
 const safeJsonSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch{}};
@@ -412,7 +409,7 @@ const app={
   tradeMode:"buy",detailTab:"trades",timeframe:{type:"minute",aggregate:1},
   slippage:Number(localStorage.getItem("babyttc_slippage"))||1,tonUsd:0,fbLaunchedLoaded:false,
   wallet:{connected:false,address:null,chain:"-239",tonBalance:0,jettons:[],coinsTotalUsd:0,coinsProfitUsd:0},
-  lastWalletSyncAt:0,myReferrals:[],lastTrades:[],tradesCache:{},fbTradesByToken:{},
+  lastWalletSyncAt:0,myReferrals:[],lastTrades:[],tradesCache:{},fbTradesByToken:{},revokedMints:{},
   lastEstimatedOutput:0,lastQuoteMeta:null,uploadedFile:null,uploadedPreviewUrl:"",uploadedGitHubUrl:"",
   chartCfg:{type:"candles",theme:"greenred",targetPrice:null,hidden:false}
 };
@@ -433,7 +430,6 @@ const avatarHtml=(img,sym)=>(isSafeImageUrl(img)&&!img.includes("missing"))?`<im
 const isPlaceholderAddress=(addr)=>!addr||addr===TON_NATIVE||addr.startsWith("BTC_")||addr.startsWith("BABYTTC_");
 const normalizeAddrKey=(addr)=>String(addr||"").trim().toLowerCase();
 const sleepMs=(ms)=>new Promise(r=>setTimeout(r,ms));
-
 async function fetchWithTimeout(url,options={},timeoutMs=5000){const ctrl=new AbortController(),t=setTimeout(()=>ctrl.abort(),timeoutMs);try{return await fetch(url,{...options,signal:ctrl.signal});}finally{clearTimeout(t);}}
 function withTimeout(promise,ms=7000,msg="Request timed out"){return Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error(msg)),ms))]);}
 
@@ -451,6 +447,23 @@ function toBounceableEQ(addr,isTestnet=false){
 }
 const sameTonAddress=(a,b)=>{if(!a||!b)return false;const isT=String(app.wallet.chain)==="-3";return normalizeAddrKey(toBounceableEQ(a,isT))===normalizeAddrKey(toBounceableEQ(b,isT))||normalizeAddrKey(a)===normalizeAddrKey(b);};
 
+function getRevokedMintKey(tokenAddress){if(!tokenAddress||isPlaceholderAddress(tokenAddress))return"";return normalizeAddrKey(toBounceableEQ(tokenAddress,String(app.wallet.chain)==="-3"));}
+function isCoinMintRevoked(tokenAddress){
+  const key=getRevokedMintKey(tokenAddress);if(!key)return false;
+  const localMap=safeJsonGet("babyttc_revoked_mints",{});if(localMap[key]||app.revokedMints?.[key])return true;
+  const saved=safeJsonGet("babyttc_launched",{}),match=saved[tokenAddress]||Object.values(saved).find(c=>sameTonAddress(c?.tokenAddress,tokenAddress));
+  return Boolean(match&&(match.mintRevoked||match.mintable===false));
+}
+function markCoinMintRevoked(p){
+  if(!p||isPlaceholderAddress(p.tokenAddress))return;
+  const key=getRevokedMintKey(p.tokenAddress);
+  if(key){app.revokedMints[key]=true;const localMap=safeJsonGet("babyttc_revoked_mints",{});localMap[key]={revoked:true,revokedAt:Date.now()};safeJsonSet("babyttc_revoked_mints",localMap);window.fbSync?.saveRevokedMint?.(p.tokenAddress);}
+  p.mintRevoked=true;p.mintable=false;p.adminAddress="";p.onChainAdminChecked=true;
+  const eq=toBounceableEQ(p.tokenAddress,String(app.wallet.chain)==="-3"),saved=safeJsonGet("babyttc_launched",{}),k=saved[p.tokenAddress]?p.tokenAddress:(saved[eq]?eq:"");
+  if(k){saved[k]={...saved[k],mintRevoked:true,mintable:false,adminAddress:"",onChainAdminChecked:true};safeJsonSet("babyttc_launched",saved);window.fbSync?.saveLaunchedCoin?.(saved[k]);}
+  [...(app.pools||[]),...(app.rawMarketPools||[])].forEach(it=>{if(it&&sameTonAddress(it.tokenAddress,p.tokenAddress)){it.mintRevoked=true;it.mintable=false;it.adminAddress="";}});
+}
+
 function notifyWeb3Indexers(tokenAddress,poolAddress=""){
   if(isPlaceholderAddress(tokenAddress))return;
   const eq=toBounceableEQ(tokenAddress,String(app.wallet.chain)==="-3");
@@ -462,7 +475,7 @@ function notifyWeb3Indexers(tokenAddress,poolAddress=""){
     fetchWithTimeout(`https://api.ston.fi/v1/swap/simulate?offer_address=${TON_NATIVE}&ask_address=${encodeURIComponent(eq)}&units=100000000&slippage_tolerance=0.05`,{method:"POST"},4500),
     fetchWithTimeout("https://backend.swap.coffee/v1/route",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({input_token:{blockchain:"ton",address:"native"},output_token:{blockchain:"ton",address:eq},input_amount:0.1})},4500)
   ];
-  if(poolAddress&&!isPlaceholderAddress(poolAddress)&&poolAddress!==tokenAddress){pings.push(fetchWithTimeout(`https://api.geckoterminal.com/api/v2/networks/ton/pools/${encodeURIComponent(toBounceableEQ(poolAddress))}`,{},4500));}
+  if(poolAddress&&!isPlaceholderAddress(poolAddress)&&poolAddress!==tokenAddress)pings.push(fetchWithTimeout(`https://api.geckoterminal.com/api/v2/networks/ton/pools/${encodeURIComponent(toBounceableEQ(poolAddress))}`,{},4500));
   Promise.allSettled(pings).catch(()=>{});
   setTimeout(()=>{if(app.selectedPool&&sameTonAddress(app.selectedPool.tokenAddress,eq))resolveCoinPoolAndPrice(app.selectedPool);refreshHomeLaunchedPrices();},8000);
 }
@@ -477,10 +490,8 @@ async function fetchDeDustPoolStats(tokenAddress,decimals=9,supplyHuman=0){
     }
     const match=dedustPoolsCache.list.find(pl=>Array.isArray(pl.assets)&&pl.assets.some(a=>a?.type==="native")&&pl.assets.some(a=>a?.type==="jetton"&&sameTonAddress(a.address,eq)));
     if(match){
-      const nIdx=match.assets.findIndex(a=>a?.type==="native"),jIdx=match.assets.findIndex(a=>a?.type==="jetton");
-      const resTon=Number(match.reserves?.[nIdx]||0)/1e9,resTok=Number(match.reserves?.[jIdx]||0)/Math.pow(10,Number(match.assets?.[jIdx]?.metadata?.decimals??decimals));
-      const tonUsd=app.tonUsd||0,liqUsd=resTon>0&&tonUsd>0?resTon*tonUsd*2:0,priceUsd=(resTon>0&&resTok>0&&tonUsd>0)?(resTon*tonUsd)/resTok:0,volUsd=(Number(match.stats?.volume?.[nIdx]||0)/1e9)*tonUsd;
-      return{poolAddress:toBounceableEQ(match.address),hasLiquidityPool:true,dex:"DEDUST",priceUsd,liqUsd,fdvUsd:priceUsd>0&&supplyHuman>0?priceUsd*supplyHuman:0,vol24h:volUsd};
+      const nIdx=match.assets.findIndex(a=>a?.type==="native"),jIdx=match.assets.findIndex(a=>a?.type==="jetton"),resTon=Number(match.reserves?.[nIdx]||0)/1e9,resTok=Number(match.reserves?.[jIdx]||0)/Math.pow(10,Number(match.assets?.[jIdx]?.metadata?.decimals??decimals)),tonUsd=app.tonUsd||0,liqUsd=resTon>0&&tonUsd>0?resTon*tonUsd*2:0,priceUsd=(resTon>0&&resTok>0&&tonUsd>0)?(resTon*tonUsd)/resTok:0;
+      return{poolAddress:toBounceableEQ(match.address),hasLiquidityPool:true,dex:"DEDUST",priceUsd,liqUsd,fdvUsd:priceUsd>0&&supplyHuman>0?priceUsd*supplyHuman:0,vol24h:(Number(match.stats?.volume?.[nIdx]||0)/1e9)*tonUsd};
     }
   }catch{}
   try{const ddOut=await quoteDeDustOut({tokenAddress:eq,decimals,tradeMode:"buy"},0.1);if(ddOut>0){const tonUsd=app.tonUsd||0,priceUsd=tonUsd>0?(0.1*tonUsd)/ddOut:0;return{poolAddress:eq,hasLiquidityPool:true,dex:"DEDUST",priceUsd,fdvUsd:priceUsd>0&&supplyHuman>0?priceUsd*supplyHuman:0};}}catch{}
@@ -489,9 +500,7 @@ async function fetchDeDustPoolStats(tokenAddress,decimals=9,supplyHuman=0){
 
 function recordTradeCostBasis(mode,tokenAddress,tokenAmt,usdValue,priceUsd){
   if(!tokenAddress)return;
-  const userKey=getCurrentUserKey(),map=safeJsonGet("babyttc_cost_basis",{}),eq=toBounceableEQ(tokenAddress,String(app.wallet.chain)==="-3");
-  const keys=Array.from(new Set([`${userKey}_${normalizeAddrKey(tokenAddress)}`,`${userKey}_${normalizeAddrKey(eq)}`]));
-  const ex=keys.map(k=>map[k]).find(Boolean)||{units:0,spentUsd:0,entryPriceUsd:0,updatedAt:Date.now()};
+  const userKey=getCurrentUserKey(),map=safeJsonGet("babyttc_cost_basis",{}),eq=toBounceableEQ(tokenAddress,String(app.wallet.chain)==="-3"),keys=Array.from(new Set([`${userKey}_${normalizeAddrKey(tokenAddress)}`,`${userKey}_${normalizeAddrKey(eq)}`])),ex=keys.map(k=>map[k]).find(Boolean)||{units:0,spentUsd:0,entryPriceUsd:0,updatedAt:Date.now()};
   if(mode==="buy"){const addUsd=Number(usdValue)||0,addU=Number(tokenAmt)||(priceUsd>0?addUsd/priceUsd:0);ex.units=Math.max(0,Number(ex.units||0)+addU);ex.spentUsd=Math.max(0,Number(ex.spentUsd||0)+addUsd);if(ex.units>0&&ex.spentUsd>0)ex.entryPriceUsd=ex.spentUsd/ex.units;else if(priceUsd>0)ex.entryPriceUsd=priceUsd;}
   else if(mode==="sell"){const sellU=Number(tokenAmt)||0,prevU=Number(ex.units||0);if(prevU>0&&sellU>0){const r=Math.max(0,1-Math.min(1,sellU/prevU));ex.units=Math.max(0,prevU-sellU);ex.spentUsd=Math.max(0,Number(ex.spentUsd||0)*r);}}
   ex.updatedAt=Date.now();keys.forEach(k=>{map[k]=ex;});safeJsonSet("babyttc_cost_basis",map);
@@ -604,7 +613,8 @@ function renderHomeLaunchedCoins(){
 
 function mergeCoinDataSafe(base,patch){
   const safeImg=(isValidHttpsUrl(patch.image)?patch.image:(isValidHttpsUrl(base.image)?base.image:(isSafeImageUrl(patch.image)?patch.image:base.image||"")));
-  return{...base,...patch,image:safeImg,poolAddress:(patch.poolAddress&&!isPlaceholderAddress(patch.poolAddress)&&patch.poolAddress!==patch.tokenAddress)?patch.poolAddress:(base.poolAddress||patch.poolAddress||base.tokenAddress),hasLiquidityPool:Boolean(base.hasLiquidityPool||patch.hasLiquidityPool||Number(patch.liqUsd||base.liqUsd||0)>0),priceUsd:Number(patch.priceUsd||0)>0?Number(patch.priceUsd):Number(base.priceUsd||0),fdvUsd:Number(patch.fdvUsd||0)>0?Number(patch.fdvUsd):Number(base.fdvUsd||0),liqUsd:Number(patch.liqUsd||0)>0?Number(patch.liqUsd):Number(base.liqUsd||0),vol24h:Math.max(Number(base.vol24h||0),Number(patch.vol24h||0)),tx24h:Math.max(Number(base.tx24h||0),Number(patch.tx24h||0)),change24h:(patch.change24h!==undefined&&patch.change24h!==0)?Number(patch.change24h):Number(base.change24h||0)};
+  const mintLocked=Boolean(base.mintRevoked||patch.mintRevoked||base.mintable===false||patch.mintable===false);
+  return{...base,...patch,image:safeImg,mintRevoked:mintLocked,mintable:mintLocked?false:(patch.mintable!==undefined?patch.mintable:base.mintable),adminAddress:mintLocked?"":(patch.adminAddress!==undefined?patch.adminAddress:base.adminAddress),poolAddress:(patch.poolAddress&&!isPlaceholderAddress(patch.poolAddress)&&patch.poolAddress!==patch.tokenAddress)?patch.poolAddress:(base.poolAddress||patch.poolAddress||base.tokenAddress),hasLiquidityPool:Boolean(base.hasLiquidityPool||patch.hasLiquidityPool||Number(patch.liqUsd||base.liqUsd||0)>0),priceUsd:Number(patch.priceUsd||0)>0?Number(patch.priceUsd):Number(base.priceUsd||0),fdvUsd:Number(patch.fdvUsd||0)>0?Number(patch.fdvUsd):Number(base.fdvUsd||0),liqUsd:Number(patch.liqUsd||0)>0?Number(patch.liqUsd):Number(base.liqUsd||0),vol24h:Math.max(Number(base.vol24h||0),Number(patch.vol24h||0)),tx24h:Math.max(Number(base.tx24h||0),Number(patch.tx24h||0)),change24h:(patch.change24h!==undefined&&patch.change24h!==0)?Number(patch.change24h):Number(base.change24h||0)};
 }
 
 async function refreshHomeLaunchedPrices(){
@@ -623,8 +633,7 @@ function isUserLaunchedCoin(c){
   if(!c)return false;
   if(tgUser?.id&&(c.ownerId===`tg_${tgUser.id}`||String(c.ownerTgId||"")===String(tgUser.id)))return true;
   if(app.wallet.connected&&app.wallet.address&&(sameTonAddress(c.ownerWallet,app.wallet.address)||sameTonAddress(c.adminAddress,app.wallet.address)))return true;
-  const devId=getOrCreateDeviceUserId();
-  return c.ownerDeviceId===devId||c.ownerId===devId;
+  const devId=getOrCreateDeviceUserId();return c.ownerDeviceId===devId||c.ownerId===devId;
 }
 
 function renderUserLaunches(){
@@ -670,7 +679,7 @@ function mergeGlobalLaunchedIntoPools(basePools,query=""){
   const q=String(query||"").trim().toLowerCase(),launchedMap=new Map();
   for(const c of launched){if(!c||!c.tokenAddress||isPlaceholderAddress(c.tokenAddress))continue;launchedMap.set(normalizeAddrKey(toBounceableEQ(c.tokenAddress)),c);}
   const seen=new Set();
-  for(let i=0;i<list.length;i++){const p=list[i],key=normalizeAddrKey(toBounceableEQ(p.tokenAddress||p.poolAddress));seen.add(key);const lc=launchedMap.get(key);if(lc){if(!p.description&&lc.description)p.description=lc.description;if(!p.telegramLink&&lc.telegramLink)p.telegramLink=lc.telegramLink;if(!p.xLink&&lc.xLink)p.xLink=lc.xLink;if(!p.image&&lc.image)p.image=lc.image;if(!p.coinLink&&lc.coinLink)p.coinLink=lc.coinLink;}}
+  for(let i=0;i<list.length;i++){const p=list[i],key=normalizeAddrKey(toBounceableEQ(p.tokenAddress||p.poolAddress));seen.add(key);const lc=launchedMap.get(key);if(lc){if(!p.description&&lc.description)p.description=lc.description;if(!p.telegramLink&&lc.telegramLink)p.telegramLink=lc.telegramLink;if(!p.xLink&&lc.xLink)p.xLink=lc.xLink;if(!p.image&&lc.image)p.image=lc.image;if(!p.coinLink&&lc.coinLink)p.coinLink=lc.coinLink;if(lc.mintRevoked||lc.mintable===false){p.mintRevoked=true;p.mintable=false;p.adminAddress="";}}}
   const extra=[];
   for(const c of launchedMap.values()){const key=normalizeAddrKey(toBounceableEQ(c.tokenAddress));if(seen.has(key))continue;if(q&&!`${c.name||""} ${c.symbol||""} ${c.tokenAddress||""}`.toLowerCase().includes(q))continue;seen.add(key);extra.push({...c});}
   if(!extra.length)return list;
@@ -726,7 +735,17 @@ function openPool(poolAddress){const pool=app.pools.find(p=>p.poolAddress===pool
 function resetChartInstance(){if(tvChart){try{tvChart.remove();}catch{}tvChart=null;}activeSeries=null;volumeSeries=null;priceLines=[];chartRenderedToken=null;const c=document.getElementById("tvChart");if(c)c.innerHTML=`<div class="loader" style="padding-top:95px;">Loading chart...</div>`;}
 
 async function fetchJettonOnChainInfo(tokenAddress){if(isPlaceholderAddress(tokenAddress))return null;const isTestnet=String(app.wallet.chain)==="-3",tonapiBase=isTestnet?"https://testnet.tonapi.io":"https://tonapi.io";try{const res=await fetchWithTimeout(`${tonapiBase}/v2/jettons/${encodeURIComponent(toBounceableEQ(tokenAddress,isTestnet))}`,{},4500);return res.ok?await res.json():null;}catch{return null;}}
-async function refreshSelectedJettonStatus(){const p=app.selectedPool;if(!p||isPlaceholderAddress(p.tokenAddress))return;const info=await fetchJettonOnChainInfo(p.tokenAddress);if(!info||app.selectedPool!==p)return;p.onChainSupplyRaw=String(info.total_supply??"");p.mintable=Boolean(info.mintable);p.adminAddress=info.admin?.address||"";if(info.metadata?.decimals!==undefined)p.decimals=Number(info.metadata.decimals);updateCreatorActionButtons();}
+
+async function refreshSelectedJettonStatus(){
+  const p=app.selectedPool;if(!p||isPlaceholderAddress(p.tokenAddress))return;
+  if(isCoinMintRevoked(p.tokenAddress)){p.mintRevoked=true;p.mintable=false;p.adminAddress="";p.onChainAdminChecked=true;updateCreatorActionButtons();}
+  const info=await fetchJettonOnChainInfo(p.tokenAddress);if(!info||app.selectedPool!==p)return;
+  p.onChainSupplyRaw=String(info.total_supply??"");
+  if(info.metadata?.decimals!==undefined)p.decimals=Number(info.metadata.decimals);
+  if(isCoinMintRevoked(p.tokenAddress)||!info.mintable||!info.admin?.address)markCoinMintRevoked(p);
+  else{p.mintable=true;p.adminAddress=info.admin.address;p.onChainAdminChecked=true;}
+  updateCreatorActionButtons();
+}
 
 async function resolveCoinPoolAndPrice(p){
   if(!p||isPlaceholderAddress(p.tokenAddress))return;
@@ -740,14 +759,14 @@ async function resolveCoinPoolAndPrice(p){
 
 function openCoinObject(pool){
   app.selectedPool=pool;app.chartCfg.hidden=false;
+  if(isCoinMintRevoked(pool.tokenAddress)){pool.mintRevoked=true;pool.mintable=false;pool.adminAddress="";}
   document.getElementById("chartDeletedBanner").classList.add("hidden");
   document.getElementById("chartCard").classList.remove("hidden");
   switchView("detail");renderDetail();refreshSelectedJettonStatus();resolveCoinPoolAndPrice(pool);
   if(window.fbSync?.subscribeCoinTrades&&!isPlaceholderAddress(pool.tokenAddress)){
     window.fbSync.subscribeCoinTrades(pool.tokenAddress,(trades)=>{const key=normalizeAddrKey(toBounceableEQ(pool.tokenAddress));app.fbTradesByToken[key]=trades;if(app.selectedPool&&normalizeAddrKey(toBounceableEQ(app.selectedPool.tokenAddress))===key){loadPoolTrades(true);if(!app.chartCfg.hidden&&!activeSeries)loadOHLCV(true);}});
   }
-  resetChartInstance();requestAnimationFrame(()=>loadOHLCV());
-  loadPoolTrades();
+  resetChartInstance();requestAnimationFrame(()=>loadOHLCV());loadPoolTrades();
 }
 
 const buildCoinBuySellLink=(tokenAddress)=>`https://t.me/${BOT_USERNAME}?startapp=coin_${encodeURIComponent(toBounceableEQ(String(tokenAddress||"").trim()))}`;
@@ -771,17 +790,23 @@ async function handleDeepLinkOnStart(){
   openCoinObject({poolAddress:eq,tokenAddress:eq,name:meta?.name||urlParams.get("name")||"TON Token",symbol:(meta?.symbol||urlParams.get("symbol")||"TOKEN").toUpperCase(),decimals:meta?.decimals??9,image:meta?.image||"",description:meta?.description||"",dex:"STONFI",priceUsd:0,fdvUsd:0,liqUsd:0,vol24h:0,change24h:0,tx24h:0});
 }
 
-function isWalletJettonAdmin(p){if(!p||!app.wallet.connected||!app.wallet.address)return false;if(p.adminAddress&&sameTonAddress(p.adminAddress,app.wallet.address))return true;if(p.ownerWallet&&sameTonAddress(p.ownerWallet,app.wallet.address))return true;return false;}
+function isWalletJettonAdmin(p){
+  if(!p||!app.wallet.connected||!app.wallet.address)return false;
+  if(p.onChainAdminChecked)return Boolean(p.adminAddress&&sameTonAddress(p.adminAddress,app.wallet.address));
+  if(p.adminAddress&&sameTonAddress(p.adminAddress,app.wallet.address))return true;
+  if(p.ownerWallet&&sameTonAddress(p.ownerWallet,app.wallet.address))return true;
+  return false;
+}
 
 function updateCreatorActionButtons(){
   const p=app.selectedPool,mintBtn=document.getElementById("mintSupplyBtn"),mintMoreBtn=document.getElementById("mintMoreBtn"),addPoolBtn=document.getElementById("addPoolBtn"),revokeBtn=document.getElementById("revokeMintBtn"),supplyBadge=document.getElementById("detailSupplyBadge");
   if(!p||isPlaceholderAddress(p.tokenAddress)){mintBtn?.classList.add("hidden");mintMoreBtn?.classList.add("hidden");addPoolBtn?.classList.add("hidden");revokeBtn?.classList.add("hidden");supplyBadge?.classList.add("hidden");return;}
-  const isCreator=isUserLaunchedCoin(p)||isWalletJettonAdmin(p),isAdmin=isWalletJettonAdmin(p),heldAmt=getHeldJettonAmount(p.tokenAddress),zeroSupply=p.onChainSupplyRaw==="0",hasSupply=p.onChainSupplyRaw&&p.onChainSupplyRaw!=="0";
-  if(supplyBadge){if(zeroSupply){supplyBadge.textContent="0 Supply";supplyBadge.className="pill pill-red";supplyBadge.classList.remove("hidden");}else if(p.mintable===false){supplyBadge.textContent="Fixed Supply";supplyBadge.className="pill pill-green";supplyBadge.classList.remove("hidden");}else supplyBadge.classList.add("hidden");}
-  mintBtn?.classList.toggle("hidden",!(zeroSupply&&p.mintable!==false&&isCreator));
-  mintMoreBtn?.classList.toggle("hidden",!(hasSupply&&p.mintable===true&&isAdmin));
+  const isCreator=isUserLaunchedCoin(p)||isWalletJettonAdmin(p),isAdmin=isWalletJettonAdmin(p),heldAmt=getHeldJettonAmount(p.tokenAddress),zeroSupply=p.onChainSupplyRaw==="0",hasSupply=p.onChainSupplyRaw&&p.onChainSupplyRaw!=="0",isMintRevoked=Boolean(p.mintRevoked||p.mintable===false||isCoinMintRevoked(p.tokenAddress));
+  if(supplyBadge){if(zeroSupply){supplyBadge.textContent="0 Supply";supplyBadge.className="pill pill-red";supplyBadge.classList.remove("hidden");}else if(isMintRevoked){supplyBadge.textContent="Fixed Supply";supplyBadge.className="pill pill-green";supplyBadge.classList.remove("hidden");}else supplyBadge.classList.add("hidden");}
+  mintBtn?.classList.toggle("hidden",!(zeroSupply&&!isMintRevoked&&isCreator));
+  mintMoreBtn?.classList.toggle("hidden",!(hasSupply&&!isMintRevoked&&p.mintable===true&&isAdmin));
   addPoolBtn?.classList.toggle("hidden",!(!p.hasLiquidityPool&&Number(p.liqUsd||0)<=0&&!zeroSupply&&(isCreator||heldAmt>0)));
-  revokeBtn?.classList.toggle("hidden",!(hasSupply&&p.mintable===true&&isAdmin));
+  revokeBtn?.classList.toggle("hidden",!(hasSupply&&!isMintRevoked&&p.mintable===true&&isAdmin));
 }
 
 function renderDetail(){
@@ -810,7 +835,6 @@ function renderDetail(){
 }
 
 function changeTimeframe(type,aggregate,btn){app.timeframe={type,aggregate};document.querySelectorAll("#chartCard .tf-btn").forEach((b,idx)=>{if(idx<5)b.classList.remove("active");});btn.classList.add("active");loadOHLCV();}
-
 async function fetchOhlcvCandles(poolAddress,type,aggregate){const res=await fetchWithTimeout(`https://api.geckoterminal.com/api/v2/networks/ton/pools/${encodeURIComponent(poolAddress)}/ohlcv/${type}?aggregate=${aggregate}&limit=100`,{headers:{Accept:"application/json;version=20230203"}},5000);return res.ok?((await res.json()).data?.attributes?.ohlcv_list||[]):[];}
 
 function buildCandlesFromFbTrades(p){
@@ -867,8 +891,8 @@ async function loadPoolTrades(silent=false){
   if((!silent||!app.tradesCache[cacheKey]?.length)&&p.poolAddress&&!isPlaceholderAddress(p.poolAddress)){try{const res=await fetchWithTimeout(`https://api.geckoterminal.com/api/v2/networks/ton/pools/${encodeURIComponent(p.poolAddress)}/trades`,{headers:{Accept:"application/json;version=20230203"}},4500);if(res.ok)geckoTrades=(await res.json()).data||[];}catch{}}
   if(Array.isArray(geckoTrades)&&geckoTrades.length){app.lastTrades=[...fbList,...geckoTrades].sort((a,b)=>new Date(b.attributes?.block_timestamp||0).getTime()-new Date(a.attributes?.block_timestamp||0).getTime());app.tradesCache[cacheKey]=app.lastTrades;}
   else if(fbList.length){const prevGecko=(app.tradesCache[cacheKey]||[]).filter(x=>typeof x.attributes?.block_timestamp==="string");app.lastTrades=[...fbList,...prevGecko].sort((a,b)=>new Date(b.attributes?.block_timestamp||0).getTime()-new Date(a.attributes?.block_timestamp||0).getTime());app.tradesCache[cacheKey]=app.lastTrades;}
-  else if(app.tradesCache[cacheKey]?.length){app.lastTrades=app.tradesCache[cacheKey];}
-  else if(!silent){app.lastTrades=[];}
+  else if(app.tradesCache[cacheKey]?.length)app.lastTrades=app.tradesCache[cacheKey];
+  else if(!silent)app.lastTrades=[];
   renderDetailSubtab();
 }
 
@@ -923,13 +947,7 @@ async function getWorkingTonClientV2(tonMod){
 }
 
 function estimatePoolImpactPct(p,mode,amt,tonUsdVal){const liq=Number(p?.liqUsd||0);if(liq<=0||amt<=0)return 0;const tradeUsd=mode==="buy"?(amt*(tonUsdVal||0)):(amt*Number(p?.priceUsd||0));return tradeUsd<=0?0:Math.min(99,(tradeUsd/(liq*.5))*100);}
-
-function humanToUnitsBigInt(humanAmt,decimals){
-  const d=Math.max(0,Math.min(18,Number(decimals)||9));
-  const str=Number(humanAmt||0).toFixed(d);
-  const[intP="0",fracP=""]=str.split(".");
-  return BigInt(intP)*(10n**BigInt(d))+BigInt((fracP+"0".repeat(d)).slice(0,d));
-}
+function humanToUnitsBigInt(humanAmt,decimals){const d=Math.max(0,Math.min(18,Number(decimals)||9)),str=Number(humanAmt||0).toFixed(d),[intP="0",fracP=""]=str.split(".");return BigInt(intP)*(10n**BigInt(d))+BigInt((fracP+"0".repeat(d)).slice(0,d));}
 
 async function quoteDeDustOut(p,amt){
   await ensureBufferPolyfill();
@@ -1054,11 +1072,9 @@ function handleLaunchImgUrl(){
   if(url){app.uploadedFile=null;app.uploadedPreviewUrl="";app.uploadedGitHubUrl="";prev.src=url;prev.classList.remove("hidden");}
   else prev.classList.add("hidden");
 }
-
 function updateLaunchFeePreview(){
   const liq=Math.max(0,parseFloat(document.getElementById("launchLiquidityTon")?.value)||0),el=document.getElementById("launchFeeInfo");
-  if(!el)return;
-  el.textContent=liq>0?`0.30 TON + ${liq} TON Liq (+ ~1.40 TON gas)`:`0.30 TON (+ ~0.28 TON refundable gas)`;
+  if(el)el.textContent=liq>0?`0.30 TON + ${liq} TON Liq (+ ~1.40 TON gas)`:`0.30 TON (+ ~0.28 TON refundable gas)`;
 }
 
 async function convertImageToJpegBlob(file){if(!file)return null;try{const dataUrl=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(file);}),img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=dataUrl;}),scale=Math.min(1,512/Math.max(img.width||512,img.height||512)),canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round((img.width||300)*scale));canvas.height=Math.max(1,Math.round((img.height||300)*scale));const ctx=canvas.getContext("2d");ctx.fillStyle="#070a10";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);return await new Promise(res=>canvas.toBlob(res,"image/jpeg",.84));}catch{return null;}}
@@ -1110,14 +1126,24 @@ async function buildRealJettonDeployMessage({name,symbol,description,imageUrl,su
 
 async function executeMintJettonAmount(p,amountHuman,btnEl,origLabel){
   if(!p||isPlaceholderAddress(p.tokenAddress))return showToast("Invalid coin address");
+  if(isCoinMintRevoked(p.tokenAddress)){markCoinMintRevoked(p);updateCreatorActionButtons();return showToast("Mint is locked (Fixed Supply)");}
   if(!tonConnectUI)await initTonConnect();if(!app.wallet.connected||!app.wallet.address){try{await tonConnectUI?.openModal();}catch{}return;}
-  await loadOnChainWalletData(app.wallet.address,app.wallet.chain,{fastOnly:true});
-  if(app.wallet.tonBalance<.25)return showToast("Need ~0.25 TON in wallet for Mint gas");
-  if(btnEl){btnEl.disabled=true;btnEl.textContent="Preparing Mint...";}haptic("medium");
+  if(btnEl){btnEl.disabled=true;btnEl.textContent="Checking On-Chain...";}haptic("medium");
   try{
+    const isTestnet=String(app.wallet.chain)==="-3",tonapiBase=isTestnet?"https://testnet.tonapi.io":"https://tonapi.io",eqToken=toBounceableEQ(p.tokenAddress,isTestnet);
+    const[,accRes,jetInfo]=await Promise.all([loadOnChainWalletData(app.wallet.address,app.wallet.chain,{fastOnly:true}),fetchWithTimeout(`${tonapiBase}/v2/blockchain/accounts/${encodeURIComponent(eqToken)}`,{},4500).then(r=>r.ok?r.json():null).catch(()=>null),fetchJettonOnChainInfo(eqToken)]);
+    if(accRes&&accRes.status!=="active"){showToast("Coin contract not active on-chain yet");return;}
+    if(jetInfo){
+      p.onChainSupplyRaw=String(jetInfo.total_supply??"");
+      if(!jetInfo.mintable||!jetInfo.admin?.address){markCoinMintRevoked(p);updateCreatorActionButtons();showToast("Mint is disabled (Fixed Supply)");return;}
+      p.mintable=true;p.adminAddress=jetInfo.admin.address;p.onChainAdminChecked=true;updateCreatorActionButtons();
+      if(!sameTonAddress(p.adminAddress,app.wallet.address)){showToast("Only on-chain Admin wallet can mint");return;}
+    }
+    if(app.wallet.tonBalance<.25){showToast("Need ~0.25 TON in wallet for Mint gas");return;}
+    if(btnEl)btnEl.textContent="Preparing Mint...";
     await ensureBufferPolyfill();
     const[aMod,tonCoreMod]=await Promise.all([loadAssetsSdkWithFallback(),importWithFallback([`https://esm.sh/@ton/core@${TON_CORE_VER}`,"https://cdn.jsdelivr.net/npm/@ton/core/+esm"])]);
-    const{AssetsSDK,Jetton}=aMod,{AddressCls,senderObj,userAddr,capturedTcMessages,capturedRawArgs}=prepareAssetsSdkContext(aMod,tonCoreMod,app.wallet.address),sdk=await createSdkInstance(AssetsSDK,createLocalDeployApi(),senderObj),jettonAddr=AddressCls.parse(p.tokenAddress),jetton=sdk?.openJetton?sdk.openJetton(jettonAddr):createLocalDeployApi().open(Jetton.createFromAddress(jettonAddr));
+    const{AssetsSDK,Jetton}=aMod,{AddressCls,senderObj,userAddr,capturedTcMessages,capturedRawArgs}=prepareAssetsSdkContext(aMod,tonCoreMod,app.wallet.address),sdk=await createSdkInstance(AssetsSDK,createLocalDeployApi(),senderObj),jettonAddr=AddressCls.parse(eqToken),jetton=sdk?.openJetton?sdk.openJetton(jettonAddr):createLocalDeployApi().open(Jetton.createFromAddress(jettonAddr));
     await jetton.sendMint(senderObj,userAddr,humanToUnitsBigInt(amountHuman,Number(p.decimals??9)));
     const messages=clampMessagesMinAmount(capturedTcMessages.length?capturedTcMessages:safeSerializeCapturedMessages(capturedRawArgs,tonCoreMod),200000000n,true);
     if(!messages.length)throw new Error("Could not build mint transaction");
@@ -1136,18 +1162,28 @@ async function confirmMintMoreCoins(){const amt=Math.floor(Number(document.getEl
 
 async function revokeMintForCoin(){
   const p=app.selectedPool;if(!p||isPlaceholderAddress(p.tokenAddress))return showToast("Invalid coin address");
+  if(isCoinMintRevoked(p.tokenAddress)){markCoinMintRevoked(p);updateCreatorActionButtons();return showToast("🔒 Mint already revoked (Fixed Supply)");}
   if(!tonConnectUI)await initTonConnect();if(!app.wallet.connected||!app.wallet.address){try{await tonConnectUI?.openModal();}catch{}return;}
-  const btn=document.getElementById("revokeMintBtn"),orig=btn.textContent;btn.disabled=true;btn.textContent="Preparing Fixed Supply...";haptic("medium");
+  const btn=document.getElementById("revokeMintBtn"),orig=btn.textContent;btn.disabled=true;btn.textContent="Checking On-Chain...";haptic("medium");
   try{
+    const isTestnet=String(app.wallet.chain)==="-3",tonapiBase=isTestnet?"https://testnet.tonapi.io":"https://tonapi.io",eqToken=toBounceableEQ(p.tokenAddress,isTestnet);
+    const[accRes,jetInfo]=await Promise.all([fetchWithTimeout(`${tonapiBase}/v2/blockchain/accounts/${encodeURIComponent(eqToken)}`,{},4500).then(r=>r.ok?r.json():null).catch(()=>null),fetchJettonOnChainInfo(eqToken)]);
+    if(accRes&&accRes.status!=="active"){showToast("Coin contract not active on-chain yet");return;}
+    if(jetInfo){
+      p.onChainSupplyRaw=String(jetInfo.total_supply??"");
+      if(!jetInfo.mintable||!jetInfo.admin?.address){markCoinMintRevoked(p);updateCreatorActionButtons();showToast("🔒 Mint already revoked (Fixed Supply)");return;}
+      p.mintable=true;p.adminAddress=jetInfo.admin.address;p.onChainAdminChecked=true;updateCreatorActionButtons();
+      if(!sameTonAddress(p.adminAddress,app.wallet.address)){showToast("Only on-chain Admin wallet can revoke mint");return;}
+    }
     await ensureBufferPolyfill();
-    const[aMod,tonCoreMod]=await Promise.all([loadAssetsSdkWithFallback(),importWithFallback([`https://esm.sh/@ton/core@${TON_CORE_VER}`,"https://cdn.jsdelivr.net/npm/@ton/core/+esm"])]);
-    const{AssetsSDK,Jetton}=aMod,{AddressCls,senderObj,capturedTcMessages,capturedRawArgs}=prepareAssetsSdkContext(aMod,tonCoreMod,app.wallet.address),sdk=await createSdkInstance(AssetsSDK,createLocalDeployApi(),senderObj),jettonAddr=AddressCls.parse(p.tokenAddress),jetton=sdk?.openJetton?sdk.openJetton(jettonAddr):createLocalDeployApi().open(Jetton.createFromAddress(jettonAddr));
-    try{await jetton.sendChangeAdmin(senderObj,null);}catch{capturedTcMessages.length=0;capturedRawArgs.length=0;await jetton.sendChangeAdmin(senderObj,AddressCls.parse(TON_NATIVE));}
-    const messages=clampMessagesMinAmount(capturedTcMessages.length?capturedTcMessages:safeSerializeCapturedMessages(capturedRawArgs,tonCoreMod),80000000n,true);
-    if(!messages.length)throw new Error("Could not build revoke transaction");
+    const{beginCell}=await importWithFallback([`https://esm.sh/@ton/core@${TON_CORE_VER}`,"https://cdn.jsdelivr.net/npm/@ton/core/+esm"]);
+    let isJettonV2=false;
+    try{const mRes=await fetchWithTimeout(`${tonapiBase}/v2/blockchain/accounts/${encodeURIComponent(eqToken)}/methods/get_next_admin_address`,{},3500);if(mRes.ok){const mj=await mRes.json();if(mj?.success===true||mj?.exit_code===0)isJettonV2=true;}}catch{}
+    const bodyCell=isJettonV2?beginCell().storeUint(0x7431f221,32).storeUint(0,64).endCell():beginCell().storeUint(3,32).storeUint(0,64).storeAddress(null).endCell();
+    const messages=[{address:eqToken,amount:"50000000",payload:bodyCell.toBoc().toString("base64")}];
     btn.textContent="Confirm in Wallet...";await tonConnectUI.sendTransaction({validUntil:Math.floor(Date.now()/1000)+300,messages});
-    p.mintable=false;updateCreatorActionButtons();showToast("🔒 Mint Revoked! Fixed Supply Locked.");setTimeout(()=>refreshSelectedJettonStatus(),6000);
-  }catch(err){const m=String(err?.message||err||"");showToast((m.toLowerCase().includes("reject")||m.toLowerCase().includes("cancel"))?"Cancelled":(m||"Revoke failed"));}
+    markCoinMintRevoked(p);updateCreatorActionButtons();showToast("🔒 Mint Revoked! Fixed Supply Locked.");
+  }catch(err){const m=String(err?.message||err||"");showToast((m.toLowerCase().includes("reject")||m.toLowerCase().includes("cancel")||m.toLowerCase().includes("declined"))?"Cancelled":(m||"Revoke failed"));}
   finally{btn.disabled=false;btn.textContent=orig;}
 }
 
@@ -1240,10 +1276,7 @@ async function deployJetton(){
   if(rawImgUrl&&!isValidHttpsUrl(rawImgUrl))return showToast("Enter valid https:// image URL or upload file");
   if(!tonConnectUI)await initTonConnect();if(!tonConnectUI)return showToast("Connect wallet first");if(!app.wallet.connected||!app.wallet.address){switchView("profile");try{await tonConnectUI.openModal();}catch{}return;}
 
-  if(customAddr){
-    const eqCheck=toBounceableEQ(customAddr,String(app.wallet.chain)==="-3"),existing=safeJsonGet("babyttc_launched",{})[eqCheck];
-    if(existing&&!isUserLaunchedCoin(existing))return showToast("This coin is already registered by another creator");
-  }
+  if(customAddr){const eqCheck=toBounceableEQ(customAddr,String(app.wallet.chain)==="-3"),existing=safeJsonGet("babyttc_launched",{})[eqCheck];if(existing&&!isUserLaunchedCoin(existing))return showToast("This coin is already registered by another creator");}
 
   const btn=document.getElementById("launchSubmitBtn");btn.disabled=true;btn.textContent="Checking Balance...";
   try{
@@ -1269,7 +1302,7 @@ async function deployJetton(){
       if(initialLiquidityTon>0&&onChainSupplyRaw!=="0"){const tokenForPool=Math.max(1,Math.floor(supplyHuman*.9));try{btn.textContent="Creating Liquidity Pool...";const poolRes=await buildInitialLiquidityPoolMessages(tokenAddress,initialLiquidityTon,tokenForPool,decimals,app.wallet.address);btn.textContent="Confirm Pool in Wallet...";await tonConnectUI.sendTransaction({validUntil:Math.floor(Date.now()/1000)+300,messages:poolRes.messages});hasLiquidityPool=true;dexName=poolRes.dex||"DEDUST";if(poolRes.poolAddress)poolAddress=poolRes.poolAddress;if(app.tonUsd>0){estPriceUsd=(initialLiquidityTon*app.tonUsd)/tokenForPool;estLiqUsd=initialLiquidityTon*app.tonUsd*2;estFdvUsd=estPriceUsd*supplyHuman;}}catch{showToast("Coin deployed! Tap Add Liquidity Pool anytime.");}}
     }else{try{const pRes=await fetchWithTimeout(`https://api.geckoterminal.com/api/v2/networks/ton/tokens/${encodeURIComponent(tokenAddress)}/pools?include=base_token,dex`,{},4500);if(pRes.ok){const found=parseGeckoPools(await pRes.json());if(found.length){hasLiquidityPool=true;poolAddress=found[0].poolAddress;dexName=found[0].dex;}}}catch{}}
 
-    const coinLink=buildCoinBuySellLink(tokenAddress),fetchedPrice=await fetchLiveTokenPrice(tokenAddress),initialPrice=fetchedPrice>0?fetchedPrice:estPriceUsd,today=getTodayDateKey(),saved=safeJsonGet("babyttc_launched",{}),newCoinObj={poolAddress,tokenAddress,name,symbol,supply:supplyHuman,decimals,initialLiquidityTon,onChainSupplyRaw,mintable,adminAddress:app.wallet.address||"",image:finalImageUrl,description,telegramLink,xLink,dex:dexName,hasLiquidityPool,priceUsd:initialPrice,prevPriceUsd:initialPrice,launchedDate:today,lastPostedDate:today,createdAt:Date.now(),ownerId:getCurrentUserKey(),ownerTgId:tgUser.id||"",ownerWallet:app.wallet.address||"",ownerDeviceId:getOrCreateDeviceUserId(),coinLink,fdvUsd:estFdvUsd||(initialPrice>0?initialPrice*supplyHuman:0),liqUsd:estLiqUsd,vol24h:0,change24h:0,tx24h:0};
+    const coinLink=buildCoinBuySellLink(tokenAddress),fetchedPrice=await fetchLiveTokenPrice(tokenAddress),initialPrice=fetchedPrice>0?fetchedPrice:estPriceUsd,today=getTodayDateKey(),saved=safeJsonGet("babyttc_launched",{}),newCoinObj={poolAddress,tokenAddress,name,symbol,supply:supplyHuman,decimals,initialLiquidityTon,onChainSupplyRaw,mintable,mintRevoked:!mintable,adminAddress:mintable?(app.wallet.address||""):"",onChainAdminChecked:true,image:finalImageUrl,description,telegramLink,xLink,dex:dexName,hasLiquidityPool,priceUsd:initialPrice,prevPriceUsd:initialPrice,launchedDate:today,lastPostedDate:today,createdAt:Date.now(),ownerId:getCurrentUserKey(),ownerTgId:tgUser.id||"",ownerWallet:app.wallet.address||"",ownerDeviceId:getOrCreateDeviceUserId(),coinLink,fdvUsd:estFdvUsd||(initialPrice>0?initialPrice*supplyHuman:0),liqUsd:estLiqUsd,vol24h:0,change24h:0,tx24h:0};
     saved[tokenAddress]=newCoinObj;safeJsonSet("babyttc_launched",saved);window.fbSync?.saveLaunchedCoin(newCoinObj);renderHomeLaunchedCoins();notifyWeb3Indexers(tokenAddress,poolAddress);
 
     btn.textContent="Posting to Channel...";const postRes=await postToTelegramChannelInBackground({name,symbol,description,imageUrl:finalImageUrl,coinLink,tokenAddress,priceUsd:initialPrice,supply:supplyHuman,liquidityTon:initialLiquidityTon,telegramLink,xLink});
@@ -1326,6 +1359,7 @@ const safeDbKey=(k)=>String(k||"").replace(/[.#$/\[\]]/g,"_");
       saveBoughtCoin(u,c){if(u&&c?.tokenAddress){const clean={...c,image:isValidHttpsUrl(c.image)?c.image:""};try{set(ref(db,`userBought/${safeDbKey(u)}/${safeDbKey(c.tokenAddress)}`),clean).catch(()=>{});}catch{}}},
       saveUserProfile(p){if(p?.userKey)try{set(ref(db,`users/${safeDbKey(p.userKey)}`),{...p,updatedAt:Date.now()}).catch(()=>{});}catch{}},
       saveReferralJoin(rc,jp){if(rc&&jp?.userKey)try{set(ref(db,`referrals/${safeDbKey(rc)}/${safeDbKey(jp.userKey)}`),{userKey:jp.userKey,id:jp.id||"",username:jp.username||"",firstName:jp.firstName||"",lastName:jp.lastName||"",photoUrl:jp.photoUrl||"",joinedAt:Date.now()}).catch(()=>{});}catch{}},
+      saveRevokedMint(addr){if(addr)try{const eq=typeof toBounceableEQ==="function"?toBounceableEQ(addr):addr;set(ref(db,`revokedMints/${safeDbKey(eq)}`),{address:eq,revoked:true,revokedAt:Date.now()}).catch(()=>{});}catch{}},
       saveCoinTrade(addr,tradeObj){if(addr&&tradeObj)try{const eq=typeof toBounceableEQ==="function"?toBounceableEQ(addr):addr;push(ref(db,`coinTrades/${safeDbKey(eq)}`),{...tradeObj,ts:tradeObj.ts||Date.now()}).catch(()=>{});}catch{}},
       subscribeCoinTrades(addr,cb){
         if(!addr||typeof cb!=="function")return;
@@ -1351,6 +1385,16 @@ const safeDbKey=(k)=>String(k||"").replace(/[.#$/\[\]]/g,"_");
         if(app?.selectedPool&&local[app.selectedPool.tokenAddress]&&typeof mergeCoinDataSafe==="function"){Object.assign(app.selectedPool,mergeCoinDataSafe(app.selectedPool,local[app.selectedPool.tokenAddress]));if(typeof updateCreatorActionButtons==="function")updateCreatorActionButtons();}
       }catch{}
     },()=>{if(app){app.fbLaunchedLoaded=true;if(app.view==="home"&&typeof renderHomeLaunchedCoins==="function")renderHomeLaunchedCoins();}});
+
+    onValue(ref(db,"revokedMints"),(snap)=>{
+      const remote=snap.val();if(!remote||typeof remote!=="object")return;
+      try{
+        const localMap=safeJsonGet("babyttc_revoked_mints",{});if(app)app.revokedMints=app.revokedMints||{};
+        Object.values(remote).forEach(r=>{if(r?.address&&r.revoked){const k=typeof getRevokedMintKey==="function"?getRevokedMintKey(r.address):String(r.address).toLowerCase();if(k){localMap[k]={revoked:true,revokedAt:r.revokedAt||Date.now()};if(app)app.revokedMints[k]=true;}}});
+        safeJsonSet("babyttc_revoked_mints",localMap);
+        if(app?.selectedPool&&typeof isCoinMintRevoked==="function"&&isCoinMintRevoked(app.selectedPool.tokenAddress)){app.selectedPool.mintRevoked=true;app.selectedPool.mintable=false;app.selectedPool.adminAddress="";if(typeof updateCreatorActionButtons==="function")updateCreatorActionButtons();}
+      }catch{}
+    },()=>{});
 
     const uKey=typeof getCurrentUserKey==="function"?getCurrentUserKey():"";
     if(uKey){onValue(ref(db,`userBought/${safeDbKey(uKey)}`),snap=>{const rb=snap.val();if(!rb||typeof rb!=="object")return;const lb=safeJsonGet("babyttc_bought",{});Object.values(rb).forEach(b=>{if(b?.tokenAddress)lb[`${uKey}_${b.tokenAddress}`]=b;});safeJsonSet("babyttc_bought",lb);if(app?.view==="stock"&&typeof renderUserStock==="function")renderUserStock();},()=>{});}
