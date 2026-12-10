@@ -1,8 +1,0 @@
-{
-  "name": "Baby Tasting Coin",
-  "description": "TON Jetton launchpad, live DEX markets, candlestick charts, and portfolio tracker.",
-  "requestFramePermissions": [],
-  "majorCapabilities": [
-    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
-  ]
-}
