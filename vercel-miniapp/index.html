@@ -32,7 +32,6 @@ body{padding-bottom:84px}
 button,input,textarea,select{font:inherit;color:inherit}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}
 
-/* Header */
 .header{
   position:sticky;top:0;z-index:50;
   background:rgba(7,10,16,.92);backdrop-filter:blur(14px);
@@ -52,13 +51,11 @@ button,input,textarea,select{font:inherit;color:inherit}
 .wallet-chip .sub{font-size:10px;font-weight:700;color:var(--green);display:block}
 .wallet-chip .sub.off{color:var(--muted)}
 
-/* Layout */
 .container{max-width:600px;margin:0 auto;padding:12px}
 .section{display:none;animation:fadeUp .18s ease}
 .section.active{display:block}
 @keyframes fadeUp{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
 
-/* Common Cards & Pills */
 .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px;margin-bottom:10px}
 .koth-card{
   background:radial-gradient(circle at top right,rgba(255,209,102,.15),var(--card) 70%);
@@ -70,7 +67,6 @@ button,input,textarea,select{font:inherit;color:inherit}
 .pill-gold{background:var(--gold-dim);color:var(--gold)}
 .pill-blue{background:var(--blue-dim);color:var(--blue)}
 
-/* Buttons & Inputs */
 .btn{
   width:100%;min-height:46px;padding:11px 14px;border:none;border-radius:12px;
   font-size:13.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;
@@ -97,7 +93,6 @@ textarea.input{min-height:74px;resize:vertical}
 .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 
-/* Segment & Pills */
 .tabs-row{display:flex;gap:7px;overflow-x:auto;padding-bottom:2px;margin-bottom:10px;scrollbar-width:none}
 .tabs-row::-webkit-scrollbar{display:none}
 .tab-chip{
@@ -117,7 +112,6 @@ textarea.input{min-height:74px;resize:vertical}
 }
 .preset-btn:hover{border-color:var(--green)}
 
-/* Token Row */
 .token-row{
   background:var(--card);border:1px solid var(--border);border-radius:14px;padding:11px 12px;
   display:flex;align-items:center;gap:11px;cursor:pointer;margin-bottom:8px;
@@ -134,12 +128,10 @@ textarea.input{min-height:74px;resize:vertical}
 .token-name{font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .token-sub{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:3px;font-size:11.5px;color:var(--muted)}
 
-/* Stat Box */
 .stat-box{background:var(--inner);border:1px solid var(--border);border-radius:11px;padding:9px 10px}
 .stat-lbl{font-size:10.5px;color:var(--muted);font-weight:700}
 .stat-val{font-size:13.5px;font-weight:900;margin-top:2px}
 
-/* Image Upload Zone */
 .upload-row{display:flex;gap:10px;align-items:center;margin-bottom:6px}
 .preview-thumb{
   width:58px;height:58px;border-radius:12px;border:1px solid var(--border);background:var(--inner);
@@ -151,10 +143,8 @@ textarea.input{min-height:74px;resize:vertical}
 .upload-status.wait{color:var(--blue)}
 .upload-status.err{color:var(--red)}
 
-/* Chart */
 #detailChart{width:100%;height:230px;border-radius:12px;overflow:hidden;background:var(--inner);border:1px solid var(--border)}
 
-/* Bottom Nav */
 .bottom-nav{
   position:fixed;bottom:0;left:0;right:0;z-index:60;
   background:rgba(14,19,30,.96);backdrop-filter:blur(14px);
@@ -170,7 +160,6 @@ textarea.input{min-height:74px;resize:vertical}
 .nav-item.active{color:var(--green)}
 .nav-item .ico{font-size:18px;line-height:1.1}
 
-/* Modal / Toast */
 .modal-backdrop{
   position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:90;display:none;
   align-items:flex-end;justify-content:center;padding:12px;
@@ -257,7 +246,7 @@ textarea.input{min-height:74px;resize:vertical}
     <div id="marketList"></div>
   </section>
 
-  <!-- TRADE (BETWEEN MARKETS AND LAUNCH) -->
+  <!-- TRADE -->
   <section id="sec-trade" class="section">
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
@@ -444,7 +433,6 @@ textarea.input{min-height:74px;resize:vertical}
   <button class="nav-item" data-tab="profile" onclick="switchTab('profile')"><span class="ico">👤</span><span>Profile</span></button>
 </nav>
 
-<!-- Mint More Modal -->
 <div id="mintModal" class="modal-backdrop" onclick="if(event.target===this)closeMintModal()">
   <div class="modal-sheet">
     <div style="font-size:15.5px;font-weight:900;margin-bottom:6px" id="mintModalTitle">🪙 Mint More Coins</div>
@@ -464,6 +452,30 @@ textarea.input{min-height:74px;resize:vertical}
   </div>
 </div>
 
+<div id="walletModal" class="modal-backdrop" onclick="if(event.target===this)closeWalletModal()">
+  <div class="modal-sheet">
+    <div style="font-size:15.5px;font-weight:900;margin-bottom:6px">💎 Connect TON Wallet</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:10px">Enter your TON wallet address (UQ... or EQ...) to sync balances and trade.</div>
+    <label class="field-label">TON Address</label>
+    <input id="walletManualInput" class="input mono" placeholder="UQ... or EQ..." />
+    <div class="grid-2" style="margin-top:12px">
+      <button class="btn btn-ghost" style="width:100%;min-height:46px" onclick="closeWalletModal()">Cancel</button>
+      <button class="btn btn-blue" onclick="confirmManualWallet()">Connect</button>
+    </div>
+  </div>
+</div>
+
+<div id="revokeModal" class="modal-backdrop" onclick="if(event.target===this)closeRevokeModal()">
+  <div class="modal-sheet">
+    <div style="font-size:15.5px;font-weight:900;margin-bottom:6px">🔒 Revoke Mint (One-Time Only)</div>
+    <div id="revokeModalDesc" style="font-size:12px;color:var(--muted);margin-bottom:12px">Permanently lock supply so no more tokens can ever be minted.</div>
+    <div class="grid-2">
+      <button class="btn btn-ghost" style="width:100%;min-height:46px" onclick="closeRevokeModal()">Cancel</button>
+      <button class="btn btn-red" onclick="confirmRevokeMintOnce()">🔒 Lock Supply Forever</button>
+    </div>
+  </div>
+</div>
+
 <script>
 const CONFIG = {
   APP_NAME: "Baby Tasting Trading Coin",
@@ -477,7 +489,45 @@ const CONFIG = {
 
 const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
 if (tg) {
-  try { tg.ready(); tg.expand(); } catch {}
+  try {
+    tg.ready();
+    tg.expand();
+    if (tg.setHeaderColor) tg.setHeaderColor("#070a10");
+    if (tg.setBackgroundColor) tg.setBackgroundColor("#070a10");
+  } catch {}
+}
+
+function safeReadJson(key, fallback) {
+  try {
+    const raw = window.localStorage ? window.localStorage.getItem(key) : null;
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function safeWriteJson(key, val) {
+  try {
+    if (window.localStorage) window.localStorage.setItem(key, JSON.stringify(val));
+  } catch {}
+}
+
+function escHtml(s) {
+  return String(s || "").replace(/[&<>"']/g, ch => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+  })[ch]);
+}
+
+function openExternalUrl(url) {
+  const u = String(url || "").trim();
+  if (!u) return;
+  try {
+    if (tg) {
+      if (u.startsWith("https://t.me/") && tg.openTelegramLink) { tg.openTelegramLink(u); return; }
+      if (tg.openLink) { tg.openLink(u); return; }
+    }
+  } catch {}
+  window.open(u, "_blank", "noopener");
 }
 
 const state = {
@@ -488,8 +538,8 @@ const state = {
   wallet: { connected: false, address: "", tonBalance: 0, jettons: [] },
   tgUser: (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) ? tg.initDataUnsafe.user : { id: "", first_name: "Telegram Trader", username: "trader" },
   pools: [],
-  launchedCoins: JSON.parse(localStorage.getItem("btc_launched_v3") || "[]"),
-  limitOrders: JSON.parse(localStorage.getItem("btc_limits_v3") || "[]"),
+  launchedCoins: safeReadJson("btc_launched_v3", []),
+  limitOrders: safeReadJson("btc_limits_v3", []),
   selectedCoin: null,
   tradeCoinAddr: "",
   tradeMode: "buy",
@@ -554,21 +604,20 @@ function mergeCoin(existing, incoming) {
 }
 
 function saveLaunchedLocal() {
-  localStorage.setItem("btc_launched_v3", JSON.stringify(state.launchedCoins));
+  safeWriteJson("btc_launched_v3", state.launchedCoins);
 }
 function saveLimitsLocal() {
-  localStorage.setItem("btc_limits_v3", JSON.stringify(state.limitOrders));
+  safeWriteJson("btc_limits_v3", state.limitOrders);
 }
 
 function avatarHtml(coin) {
   const img = coin.image || "";
   if (isValidHttps(img) || /^data:image\//i.test(img)) {
-    return `<div class="avatar"><img src="${img}" alt="${coin.symbol || "COIN"}" onerror="this.remove()"></div>`;
+    return `<div class="avatar"><img src="${img}" alt="${escHtml(coin.symbol || "COIN")}" onerror="this.remove()"></div>`;
   }
-  return `<div class="avatar">${(coin.symbol || "?").slice(0, 3)}</div>`;
+  return `<div class="avatar">${escHtml((coin.symbol || "?").slice(0, 3))}</div>`;
 }
 
-// Navigation
 function switchTab(tab) {
   if (tab !== "detail") state.prevTab = state.tab !== "detail" ? state.tab : state.prevTab;
   state.tab = tab;
@@ -587,13 +636,19 @@ function backFromDetail() {
   switchTab(state.prevTab || "markets");
 }
 
-// TonConnect UI
 let tonConnectUI = null;
-function initTonConnect() {
-  if (!window.TON_CONNECT_UI) return;
+function initTonConnect(retries = 6) {
+  if (tonConnectUI) return;
+  if (!window.TON_CONNECT_UI) {
+    if (retries > 0) setTimeout(() => initTonConnect(retries - 1), 350);
+    return;
+  }
   try {
     tonConnectUI = new window.TON_CONNECT_UI.TonConnectUI({
-      manifestUrl: `${window.location.origin}/tonconnect-manifest.json`
+      manifestUrl: `${window.location.origin}/tonconnect-manifest.json`,
+      actionsConfiguration: {
+        twaReturnUrl: `https://t.me/${CONFIG.BOT_USERNAME}`
+      }
     });
     tonConnectUI.onStatusChange(async (walletInfo) => {
       if (walletInfo && walletInfo.account && walletInfo.account.address) {
@@ -612,16 +667,28 @@ function initTonConnect() {
 }
 
 async function openTonConnect() {
+  if (!tonConnectUI) initTonConnect(0);
   if (tonConnectUI) {
     try { await tonConnectUI.openModal(); return; } catch {}
   }
-  const addr = prompt("Paste your TON Wallet address (UQ... / EQ...):");
-  if (addr && addr.trim().length > 20) {
-    state.wallet.connected = true;
-    state.wallet.address = addr.trim();
-    await refreshWalletOnChain();
-    showToast("Wallet connected");
+  document.getElementById("walletModal").classList.add("open");
+}
+
+function closeWalletModal() {
+  document.getElementById("walletModal").classList.remove("open");
+}
+
+async function confirmManualWallet() {
+  const addr = (document.getElementById("walletManualInput").value || "").trim();
+  if (addr.length < 24) {
+    showToast("Enter valid TON wallet address");
+    return;
   }
+  state.wallet.connected = true;
+  state.wallet.address = addr;
+  closeWalletModal();
+  await refreshWalletOnChain();
+  showToast("Wallet connected");
 }
 
 async function refreshWalletOnChain() {
@@ -650,7 +717,6 @@ function updateHeaderWallet() {
   st.classList.toggle("off", !state.wallet.connected);
 }
 
-// Markets & Live Feeds
 async function fetchTonUsd() {
   try {
     const r = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=the-open-network&vs_currencies=usd").then(x => x.json());
@@ -664,14 +730,12 @@ async function refreshAllMarkets(manual = false) {
   await fetchTonUsd();
   const map = new Map();
 
-  // 1. Firebase launchedCoins
   try {
     const fb = await fetch(`${CONFIG.FIREBASE_RTDB}/launchedCoins.json`).then(r => r.json());
     Object.values(fb || {}).forEach(c => {
       if (!c || !c.tokenAddress) return;
       const existing = state.launchedCoins.find(x => x.tokenAddress === c.tokenAddress);
-      const merged = mergeCoin(existing, c);
-      map.set(c.tokenAddress, merged);
+      map.set(c.tokenAddress, mergeCoin(existing, c));
     });
   } catch {}
 
@@ -679,7 +743,6 @@ async function refreshAllMarkets(manual = false) {
     map.set(c.tokenAddress, mergeCoin(map.get(c.tokenAddress), c));
   });
 
-  // 2. Live TON Trending pools from GeckoTerminal
   try {
     const gt = await fetch("https://api.geckoterminal.com/api/v2/networks/ton/trending_pools?include=base_token&page=1").then(r => r.json());
     const tokensById = {};
@@ -736,13 +799,13 @@ function checkTriggeredLimitOrders() {
 function coinCardHtml(coin) {
   const chg = Number(coin.change24h || 0);
   const chgCls = chg >= 0 ? "pill-green" : "pill-red";
-  const badge = coin.mintRevoked ? `<span class="pill pill-gold">🔒 FIXED</span>` : (coin.createdAt ? `<span class="pill pill-blue">${coin.dex || "STONFI"}</span>` : "");
+  const badge = coin.mintRevoked ? `<span class="pill pill-gold">🔒 FIXED</span>` : (coin.createdAt ? `<span class="pill pill-blue">${escHtml(coin.dex || "STONFI")}</span>` : "");
   return `
-    <div class="token-row" onclick="openCoinDetail('${coin.tokenAddress}')">
+    <div class="token-row" onclick="openCoinDetail('${escHtml(coin.tokenAddress)}')">
       ${avatarHtml(coin)}
       <div class="token-meta">
         <div class="token-top">
-          <div class="token-name">${coin.name} <span style="color:var(--muted);font-size:12px">$${coin.symbol}</span> ${badge}</div>
+          <div class="token-name">${escHtml(coin.name)} <span style="color:var(--muted);font-size:12px">$${escHtml(coin.symbol)}</span> ${badge}</div>
           <div class="mono" style="font-weight:900;font-size:13px">${coin.priceUsd > 0 ? fmtUsd(coin.priceUsd) : "New"}</div>
         </div>
         <div class="token-sub">
@@ -761,7 +824,7 @@ function renderHome() {
 
   const koth = [...state.pools].sort((a, b) => (b.vol24h || 0) - (a.vol24h || 0))[0];
   document.getElementById("kothBox").innerHTML = koth ? `
-    <div class="koth-card" onclick="openCoinDetail('${koth.tokenAddress}')">
+    <div class="koth-card" onclick="openCoinDetail('${escHtml(koth.tokenAddress)}')">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
         <span class="pill pill-gold">👑 KING OF THE HILL</span>
         <span class="pill pill-green">${fmtUsd(koth.vol24h)} 24h Vol</span>
@@ -769,10 +832,10 @@ function renderHome() {
       <div style="display:flex;align-items:center;gap:10px">
         ${avatarHtml(koth)}
         <div style="flex:1;min-width:0">
-          <div style="font-weight:900;font-size:15px">${koth.name} ($${koth.symbol})</div>
+          <div style="font-weight:900;font-size:15px">${escHtml(koth.name)} ($${escHtml(koth.symbol)})</div>
           <div style="font-size:12px;color:var(--muted)">Price ${fmtUsd(koth.priceUsd)} • MCap ${fmtUsd(koth.fdvUsd)}</div>
         </div>
-        <button class="btn-ghost" onclick="event.stopPropagation();openTradeForCoin('${koth.tokenAddress}')">Trade</button>
+        <button class="btn-ghost" onclick="event.stopPropagation();openTradeForCoin('${escHtml(koth.tokenAddress)}')">Trade</button>
       </div>
     </div>` : "";
 
@@ -800,7 +863,6 @@ function renderMarkets() {
   document.getElementById("marketList").innerHTML = list.slice(0, 40).map(coinCardHtml).join("") || `<div class="card" style="color:var(--muted);text-align:center">No matching coins</div>`;
 }
 
-// Trade Tab (Between Markets & Launch)
 function openTradeForCoin(addr) {
   state.tradeCoinAddr = addr;
   switchTab("trade");
@@ -810,7 +872,7 @@ function renderTradeCoinChips() {
   const q = (document.getElementById("tradeCoinSearch")?.value || "").trim().toLowerCase();
   const list = state.pools.filter(c => !q || (c.name || "").toLowerCase().includes(q) || (c.symbol || "").toLowerCase().includes(q)).slice(0, 14);
   document.getElementById("tradeCoinChips").innerHTML = list.map(c => `
-    <button class="tab-chip ${c.tokenAddress === state.tradeCoinAddr ? "active" : ""}" onclick="state.tradeCoinAddr='${c.tokenAddress}';state.limitPrice='';renderTradeTab()">$${c.symbol}</button>
+    <button class="tab-chip ${c.tokenAddress === state.tradeCoinAddr ? "active" : ""}" onclick="state.tradeCoinAddr='${escHtml(c.tokenAddress)}';state.limitPrice='';renderTradeTab()">$${escHtml(c.symbol)}</button>
   `).join("");
 }
 
@@ -825,14 +887,14 @@ function renderTradeTab() {
   state.tradeCoinAddr = coin.tokenAddress;
   document.getElementById("tradeActiveCoinSummary").innerHTML = `
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:6px;border-top:1px solid var(--border)">
-      <div style="display:flex;align-items:center;gap:9px;min-width:0;cursor:pointer" onclick="openCoinDetail('${coin.tokenAddress}')">
+      <div style="display:flex;align-items:center;gap:9px;min-width:0;cursor:pointer" onclick="openCoinDetail('${escHtml(coin.tokenAddress)}')">
         ${avatarHtml(coin)}
         <div style="min-width:0">
-          <div style="font-weight:900;font-size:14px">${coin.name} ($${coin.symbol})</div>
+          <div style="font-weight:900;font-size:14px">${escHtml(coin.name)} ($${escHtml(coin.symbol)})</div>
           <div style="font-size:11.5px;color:var(--muted)">Price ${fmtUsd(coin.priceUsd)} • Liq ${fmtUsd(coin.liqUsd)}</div>
         </div>
       </div>
-      <button class="btn-ghost" onclick="openCoinDetail('${coin.tokenAddress}')">Chart →</button>
+      <button class="btn-ghost" onclick="openCoinDetail('${escHtml(coin.tokenAddress)}')">Chart →</button>
     </div>`;
 
   document.getElementById("tradePanelCard").innerHTML = buildTradeBoxHtml(coin, "trade");
@@ -868,10 +930,10 @@ function buildTradeBoxHtml(coin, prefix) {
     </div>
     <div style="margin-bottom:8px">
       <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-bottom:5px">
-        <span>Amount (${isBuy ? "TON" : coin.symbol})</span>
-        <span>${isBuy ? `Bal: ${state.wallet.tonBalance.toFixed(2)} TON` : `Held: ${fmtUnits(held)} ${coin.symbol}`}</span>
+        <span>Amount (${isBuy ? "TON" : escHtml(coin.symbol)})</span>
+        <span>${isBuy ? `Bal: ${state.wallet.tonBalance.toFixed(2)} TON` : `Held: ${fmtUnits(held)} ${escHtml(coin.symbol)}`}</span>
       </div>
-      <input id="${prefix}AmtInput" class="input mono" type="number" step="any" value="${state.tradeAmount}" oninput="state.tradeAmount=this.value;updateEstOnly('${coin.tokenAddress}','${prefix}')" />
+      <input id="${prefix}AmtInput" class="input mono" type="number" step="any" value="${escHtml(state.tradeAmount)}" oninput="state.tradeAmount=this.value;updateEstOnly('${escHtml(coin.tokenAddress)}','${prefix}')" />
       <div class="grid-4" style="margin-top:6px">${presets}</div>
     </div>
     ${isLimit ? `
@@ -880,17 +942,17 @@ function buildTradeBoxHtml(coin, prefix) {
           <span>Target Limit Price (USD)</span>
           <span>Live: ${fmtUsd(coin.priceUsd)}</span>
         </div>
-        <input id="${prefix}LimitInput" class="input mono" type="number" step="any" value="${state.limitPrice}" placeholder="${coin.priceUsd || 0.0001}" oninput="state.limitPrice=this.value;updateEstOnly('${coin.tokenAddress}','${prefix}')" />
+        <input id="${prefix}LimitInput" class="input mono" type="number" step="any" value="${escHtml(state.limitPrice)}" placeholder="${coin.priceUsd || 0.0001}" oninput="state.limitPrice=this.value;updateEstOnly('${escHtml(coin.tokenAddress)}','${prefix}')" />
         <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-top:6px">${limitOffsets}</div>
       </div>` : ""}
     <div class="stat-box" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center">
       <span style="font-size:12px;color:var(--muted)">Est. Receive (0% Extra Tax)</span>
-      <strong class="mono" id="${prefix}EstOut" style="font-size:13px;color:var(--green)">${isBuy ? `${fmtUnits(estOut)} $${coin.symbol}` : `${estOut.toFixed(4)} TON`}</strong>
+      <strong class="mono" id="${prefix}EstOut" style="font-size:13px;color:var(--green)">${isBuy ? `${fmtUnits(estOut)} $${escHtml(coin.symbol)}` : `${estOut.toFixed(4)} TON`}</strong>
     </div>
-    <button class="btn ${isLimit ? "btn-gold" : (isBuy ? "btn-green" : "btn-red")}" onclick="executeOneClickTrade('${coin.tokenAddress}')">
+    <button class="btn ${isLimit ? "btn-gold" : (isBuy ? "btn-green" : "btn-red")}" onclick="executeOneClickTrade('${escHtml(coin.tokenAddress)}')">
       ${isLimit
         ? `🎯 Place Limit ${isBuy ? "Buy" : "Sell"} Order`
-        : (isBuy ? `⚡ 1-Click Buy $${coin.symbol} (0% Tax)` : `⚡ 1-Click Sell $${coin.symbol} (0% Tax)`)}
+        : (isBuy ? `⚡ 1-Click Buy $${escHtml(coin.symbol)} (0% Tax)` : `⚡ 1-Click Sell $${escHtml(coin.symbol)} (0% Tax)`)}
     </button>`;
 }
 
@@ -999,7 +1061,7 @@ async function executeOneClickTrade(addr) {
       }
     }
   }
-  window.open(swapUrl, "_blank");
+  openExternalUrl(swapUrl);
 }
 
 function renderLimitOrders() {
@@ -1016,14 +1078,14 @@ function renderLimitOrders() {
     <div class="stat-box" style="margin-bottom:7px;display:flex;justify-content:space-between;align-items:center;gap:8px">
       <div>
         <div style="font-weight:800;font-size:12.5px">
-          <span class="pill ${o.side === "buy" ? "pill-green" : "pill-red"}">${o.side.toUpperCase()}</span>
-          $${o.symbol} • ${o.amount} ${o.side === "buy" ? "TON" : o.symbol}
+          <span class="pill ${o.side === "buy" ? "pill-green" : "pill-red"}">${escHtml(o.side.toUpperCase())}</span>
+          $${escHtml(o.symbol)} • ${o.amount} ${o.side === "buy" ? "TON" : escHtml(o.symbol)}
         </div>
-        <div style="font-size:11px;color:var(--muted);margin-top:3px">Target: ${fmtUsd(o.targetPriceUsd)} • Status: <strong>${o.status}</strong></div>
+        <div style="font-size:11px;color:var(--muted);margin-top:3px">Target: ${fmtUsd(o.targetPriceUsd)} • Status: <strong>${escHtml(o.status)}</strong></div>
       </div>
       <div style="display:flex;gap:5px">
-        ${o.status !== "FILLED" ? `<button class="btn-ghost" onclick="fillLimitOrder('${o.id}')">⚡ Fill</button>` : ""}
-        <button class="btn-ghost" onclick="cancelLimitOrder('${o.id}')">✕</button>
+        ${o.status !== "FILLED" ? `<button class="btn-ghost" onclick="fillLimitOrder('${escHtml(o.id)}')">⚡ Fill</button>` : ""}
+        <button class="btn-ghost" onclick="cancelLimitOrder('${escHtml(o.id)}')">✕</button>
       </div>
     </div>`).join("");
 }
@@ -1048,16 +1110,15 @@ function cancelLimitOrder(id) {
   renderHome();
 }
 
-// Launch + Auto Image URL Generator
 async function handleLaunchFilePick(ev) {
   const file = ev.target.files && ev.target.files[0];
   if (!file) return;
   const statusEl = document.getElementById("lnUploadStatus");
   const pickLbl = document.getElementById("lnPickLabel");
   state.uploadingImage = true;
-  pickLbl.textContent = "⏳ Generating Image URL...";
+  pickLbl.textContent = "⏳ Generating URL...";
   statusEl.className = "upload-status wait";
-  statusEl.textContent = "⏳ Compressing image & automatically generating public HTTPS URL...";
+  statusEl.textContent = "⏳ Compressing image & generating public HTTPS URL...";
 
   try {
     const dataUrl = await compressImageToDataUrl(file);
@@ -1073,18 +1134,18 @@ async function handleLaunchFilePick(ev) {
     if (resp.ok && json.ok && json.url) {
       document.getElementById("lnImageUrl").value = json.url;
       statusEl.className = "upload-status ok";
-      statusEl.textContent = "✅ Image URL auto-generated! It will appear on Home, Markets, Detail, Firebase & Telegram Channel.";
+      statusEl.textContent = "✅ Image URL auto-generated!";
       showToast("✅ Image URL auto-generated!");
     } else {
       statusEl.className = "upload-status err";
-      statusEl.textContent = `⚠️ ${json.error || "Auto URL upload failed"} — you can paste an https:// URL directly or configure GITHUB_TOKEN on Vercel.`;
+      statusEl.textContent = `⚠️ ${json.error || "Auto URL upload failed"} — paste an https:// URL directly or set GITHUB_TOKEN in Vercel.`;
     }
   } catch (err) {
     statusEl.className = "upload-status err";
     statusEl.textContent = `⚠️ ${err.message || "Could not process image"}`;
   } finally {
     state.uploadingImage = false;
-    pickLbl.textContent = "📷 Change Image (Auto Generate URL)";
+    pickLbl.textContent = "📷 Change Image";
   }
 }
 
@@ -1183,7 +1244,7 @@ async function submitLaunchCoin() {
   const liqTon = Math.max(0, Number(document.getElementById("lnLiq").value || 0));
 
   if (!name || !symbol || !desc) { showToast("Fill Name, Symbol & Description"); return; }
-  if (!isValidHttps(imageUrl)) { showToast("Pick an image (wait for HTTPS URL) or paste an https:// URL"); return; }
+  if (!isValidHttps(imageUrl)) { showToast("Pick an image or paste an https:// URL"); return; }
 
   const btn = document.getElementById("lnSubmitBtn");
   btn.disabled = true;
@@ -1260,7 +1321,7 @@ async function submitLaunchCoin() {
       })
     }).catch(() => {});
 
-    showToast(`🚀 $${symbol} Launched with Auto Image URL!`);
+    showToast(`🚀 $${symbol} Launched!`);
     openCoinDetail(tokenAddress);
   } finally {
     btn.disabled = false;
@@ -1268,7 +1329,6 @@ async function submitLaunchCoin() {
   }
 }
 
-// Coin Detail + Mint More + One-Time Revoke Mint
 async function openCoinDetail(addr) {
   const coin = state.pools.find(c => c.tokenAddress === addr) || state.launchedCoins.find(c => c.tokenAddress === addr);
   if (!coin) return;
@@ -1303,25 +1363,25 @@ function renderDetail() {
     ...((coin.socialLinks || []).filter(s => isValidHttps(s.url)))
   ];
   const linksHtml = allLinks.length
-    ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${allLinks.map(s => `<a class="btn-ghost" href="${s.url}" target="_blank" rel="noopener">${s.label} ↗</a>`).join("")}</div>`
+    ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${allLinks.map(s => `<button type="button" class="btn-ghost" onclick="openExternalUrl('${escHtml(s.url)}')">${escHtml(s.label)} ↗</button>`).join("")}</div>`
     : "";
   document.getElementById("detailHeaderCard").innerHTML = `
     <div class="card">
       <div style="display:flex;align-items:center;gap:11px;margin-bottom:10px">
         ${avatarHtml(coin)}
         <div style="flex:1;min-width:0">
-          <div style="font-size:16px;font-weight:900">${coin.name} <span style="color:var(--muted)">$${coin.symbol}</span></div>
+          <div style="font-size:16px;font-weight:900">${escHtml(coin.name)} <span style="color:var(--muted)">$${escHtml(coin.symbol)}</span></div>
           <div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap">${supplyBadge}<span class="pill pill-blue">0% TAX</span></div>
         </div>
       </div>
-      ${coin.description ? `<div style="font-size:12px;color:var(--muted);margin-bottom:10px">${coin.description}</div>` : ""}
+      ${coin.description ? `<div style="font-size:12px;color:var(--muted);margin-bottom:10px">${escHtml(coin.description)}</div>` : ""}
       <div class="grid-3">
         <div class="stat-box"><div class="stat-lbl">Price</div><div class="stat-val">${coin.priceUsd > 0 ? fmtUsd(coin.priceUsd) : "New"}</div></div>
         <div class="stat-box"><div class="stat-lbl">Liquidity</div><div class="stat-val">${fmtUsd(coin.liqUsd)}</div></div>
         <div class="stat-box"><div class="stat-lbl">Supply</div><div class="stat-val">${fmtUnits(coin.supply || 0)}</div></div>
       </div>
       ${linksHtml}
-      <div style="margin-top:8px;font-size:11px;color:var(--muted)" class="mono">CA: ${coin.tokenAddress}</div>
+      <div style="margin-top:8px;font-size:11px;color:var(--muted)" class="mono">CA: ${escHtml(coin.tokenAddress)}</div>
     </div>`;
 
   const canManage = isCreatorOrAdmin(coin) && !coin.mintRevoked && !coin.fixedSupply;
@@ -1357,21 +1417,36 @@ async function confirmMintMore() {
   showToast(`🪙 Minted +${fmtUnits(add)} $${coin.symbol}!`);
 }
 
-async function revokeMintOnce() {
+function revokeMintOnce() {
   const coin = state.selectedCoin;
   if (!coin || state.revokingMint) return;
   if (coin.mintRevoked || coin.fixedSupply) {
     showToast("🔒 Revoke Mint is one-time only — supply is already locked!");
     return;
   }
-  if (!confirm(`Permanently revoke mint for $${coin.symbol}? This can only be done ONCE and cannot be undone.`)) return;
+  document.getElementById("revokeModalDesc").textContent =
+    `Permanently revoke mint for $${coin.symbol}? This can only be done ONCE and cannot be undone.`;
+  document.getElementById("revokeModal").classList.add("open");
+}
 
+function closeRevokeModal() {
+  document.getElementById("revokeModal").classList.remove("open");
+}
+
+async function confirmRevokeMintOnce() {
+  const coin = state.selectedCoin;
+  if (!coin || state.revokingMint) return;
+  if (coin.mintRevoked || coin.fixedSupply) {
+    closeRevokeModal();
+    return;
+  }
   state.revokingMint = true;
   try {
     coin.mintRevoked = true;
     coin.fixedSupply = true;
     coin.mintable = false;
     await persistCoinUpdate(coin);
+    closeRevokeModal();
     renderDetail();
     showToast("🔒 Revoke Mint completed once — supply is permanently fixed!");
   } finally {
@@ -1434,7 +1509,6 @@ function shareSelectedCoin() {
   showToast("Coin link copied!");
 }
 
-// Profile
 function renderProfile() {
   const u = state.tgUser || {};
   document.getElementById("profName").textContent = [u.first_name, u.last_name].filter(Boolean).join(" ") || "Telegram Trader";
@@ -1452,9 +1526,9 @@ function renderProfile() {
   document.getElementById("profStockCount").textContent = String(items.length);
   document.getElementById("profStockList").innerHTML = items.length
     ? items.map(it => `
-      <div class="stat-box" style="margin-bottom:7px;display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="openCoinDetail('${it.tokenAddress}')">
+      <div class="stat-box" style="margin-bottom:7px;display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="openCoinDetail('${escHtml(it.tokenAddress)}')">
         <div>
-          <div style="font-weight:800;font-size:13px">${it.name} ($${it.symbol})</div>
+          <div style="font-weight:800;font-size:13px">${escHtml(it.name)} ($${escHtml(it.symbol)})</div>
           <div style="font-size:11px;color:var(--muted)">${it.held ? `Held: ${fmtUnits(it.balanceHuman)}` : "Launched Coin"}</div>
         </div>
         <span class="pill pill-green">Trade →</span>
