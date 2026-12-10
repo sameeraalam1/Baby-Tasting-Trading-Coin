@@ -46,7 +46,9 @@ import androidx.compose.ui.unit.sp
 import com.example.data.model.ChartConfig
 import com.example.data.model.CoinPool
 import com.example.data.model.DetailSubTab
+import com.example.data.model.LimitOrder
 import com.example.data.model.OhlcvCandle
+import com.example.data.model.OrderType
 import com.example.data.model.PoolTrade
 import com.example.data.model.SwapQuote
 import com.example.data.model.TimeframeOption
@@ -54,6 +56,8 @@ import com.example.data.model.TradeMode
 import com.example.ui.components.CandlestickChart
 import com.example.ui.components.CoinAvatar
 import com.example.ui.components.GhostButton
+import com.example.ui.components.LimitOrdersListCard
+import com.example.ui.components.OrderTypeAndLimitPriceBlock
 import com.example.ui.components.PillBadge
 import com.example.ui.components.PillTone
 import com.example.ui.components.StatBox
@@ -93,6 +97,9 @@ fun CoinDetailScreen(
     isLoadingChart: Boolean,
     tradeMode: TradeMode,
     tradeAmountText: String,
+    orderType: OrderType = OrderType.MARKET,
+    limitPriceText: String = "",
+    coinLimitOrders: List<LimitOrder> = emptyList(),
     swapQuote: SwapQuote?,
     isQuoting: Boolean,
     isExecutingTrade: Boolean,
@@ -110,12 +117,17 @@ fun CoinDetailScreen(
     onOpenChartEdit: () -> Unit,
     onDeleteChartOrLines: () -> Unit,
     onRestoreChart: () -> Unit,
+    onSelectOrderType: (OrderType) -> Unit = {},
+    onLimitPriceChange: (String) -> Unit = {},
+    onLimitOffsetPct: (Double) -> Unit = {},
     onSetTradeMode: (TradeMode) -> Unit,
     onTradeAmountChange: (String) -> Unit,
     onQuickSellPct: (Int) -> Unit,
     onExecuteSwap: () -> Unit,
     onOneClickBuy: () -> Unit = onExecuteSwap,
     onOneClickSell: () -> Unit = onExecuteSwap,
+    onFillLimitOrder: (LimitOrder) -> Unit = {},
+    onCancelLimitOrder: (Long) -> Unit = {},
     onMintFullSupply: () -> Unit,
     onOpenMintMore: () -> Unit,
     onAddLiquidityPool: () -> Unit,
@@ -381,6 +393,15 @@ fun CoinDetailScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
+                        OrderTypeAndLimitPriceBlock(
+                            orderType = orderType,
+                            livePriceUsd = coin.priceUsd,
+                            limitPriceText = limitPriceText,
+                            onSelectOrderType = onSelectOrderType,
+                            onLimitPriceChange = onLimitPriceChange,
+                            onLimitOffsetPct = onLimitOffsetPct
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -531,10 +552,10 @@ fun CoinDetailScreen(
                                     .testTag("detail_one_click_buy_button")
                             ) {
                                 Text(
-                                    text = if (isExecutingTrade && tradeMode == TradeMode.BUY && tradeButtonOverride != null) {
-                                        tradeButtonOverride
-                                    } else {
-                                        "⚡ Buy $${coin.symbol}"
+                                    text = when {
+                                        isExecutingTrade && tradeMode == TradeMode.BUY && tradeButtonOverride != null -> tradeButtonOverride
+                                        orderType == OrderType.LIMIT -> "🎯 Limit Buy $${coin.symbol}"
+                                        else -> "⚡ Buy $${coin.symbol}"
                                     },
                                     fontSize = 13.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
@@ -556,10 +577,10 @@ fun CoinDetailScreen(
                                     .testTag("detail_one_click_sell_button")
                             ) {
                                 Text(
-                                    text = if (isExecutingTrade && tradeMode == TradeMode.SELL && tradeButtonOverride != null) {
-                                        tradeButtonOverride
-                                    } else {
-                                        "⚡ Sell $${coin.symbol}"
+                                    text = when {
+                                        isExecutingTrade && tradeMode == TradeMode.SELL && tradeButtonOverride != null -> tradeButtonOverride
+                                        orderType == OrderType.LIMIT -> "🎯 Limit Sell $${coin.symbol}"
+                                        else -> "⚡ Sell $${coin.symbol}"
                                     },
                                     fontSize = 13.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
@@ -587,9 +608,9 @@ fun CoinDetailScreen(
                         }
                         if (!fixedSupply && !zeroSupply && hasAdminRights) {
                             Spacer(modifier = Modifier.height(6.dp))
-                            ActionFilledBtn("🔒 Revoke Mint (Fixed Supply)", BearishRed, Color.White, onRevokeMint, "revoke_mint_button")
+                            ActionFilledBtn("🔒 Revoke Mint (One-Time Only)", BearishRed, Color.White, onRevokeMint, "revoke_mint_button")
                         }
-                        if (fixedSupply && hasAdminRights) {
+                        if (fixedSupply) {
                             Spacer(modifier = Modifier.height(8.dp))
                             Box(
                                 modifier = Modifier
@@ -599,7 +620,7 @@ fun CoinDetailScreen(
                                     .padding(horizontal = 10.dp, vertical = 8.dp)
                             ) {
                                 Text(
-                                    text = "🔒 Supply Fixed Permanently — Mint revoked. Launch a new coin anytime from the Launch tab.",
+                                    text = "🔒 Revoke Mint Completed (Once Only) — Supply is permanently fixed. Launch a new coin anytime.",
                                     color = BullishGreen,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold
@@ -607,6 +628,16 @@ fun CoinDetailScreen(
                             }
                         }
                     }
+                }
+            }
+
+            if (coinLimitOrders.isNotEmpty()) {
+                item {
+                    LimitOrdersListCard(
+                        orders = coinLimitOrders,
+                        onFillNow = onFillLimitOrder,
+                        onCancel = onCancelLimitOrder
+                    )
                 }
             }
 

@@ -185,3 +185,36 @@ data class LocalTradeEntity(
     val traderAddress: String,
     val ts: Long
 )
+
+@Entity(tableName = "limit_orders")
+data class LimitOrderEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val tokenAddress: String,
+    val symbol: String,
+    val coinName: String,
+    val image: String,
+    val mode: String,
+    val amountInput: Double,
+    val targetPriceUsd: Double,
+    val createdPriceUsd: Double,
+    val status: String,
+    val createdAt: Long,
+    val filledAt: Long
+) {
+    fun toLimitOrder(): com.example.data.model.LimitOrder = com.example.data.model.LimitOrder(
+        id = id,
+        tokenAddress = tokenAddress,
+        symbol = symbol,
+        coinName = coinName,
+        image = image,
+        mode = runCatching { com.example.data.model.TradeMode.valueOf(mode) }
+            .getOrDefault(com.example.data.model.TradeMode.BUY),
+        amountInput = amountInput,
+        targetPriceUsd = targetPriceUsd,
+        createdPriceUsd = createdPriceUsd,
+        status = runCatching { com.example.data.model.LimitOrderStatus.valueOf(status) }
+            .getOrDefault(com.example.data.model.LimitOrderStatus.OPEN),
+        createdAt = createdAt,
+        filledAt = filledAt
+    )
+}

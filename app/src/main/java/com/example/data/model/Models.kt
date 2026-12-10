@@ -21,6 +21,25 @@ enum class MarketCategory(val endpoint: String, val label: String) {
 
 enum class TradeMode { BUY, SELL }
 
+enum class OrderType { MARKET, LIMIT }
+
+enum class LimitOrderStatus { OPEN, FILLED, CANCELLED }
+
+data class LimitOrder(
+    val id: Long = 0L,
+    val tokenAddress: String,
+    val symbol: String,
+    val coinName: String,
+    val image: String = "",
+    val mode: TradeMode,
+    val amountInput: Double,
+    val targetPriceUsd: Double,
+    val createdPriceUsd: Double,
+    val status: LimitOrderStatus = LimitOrderStatus.OPEN,
+    val createdAt: Long = System.currentTimeMillis(),
+    val filledAt: Long = 0L
+)
+
 enum class DetailSubTab { TRADES, POOL }
 
 enum class ChartType(val label: String) {

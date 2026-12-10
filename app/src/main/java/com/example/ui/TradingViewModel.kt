@@ -14,8 +14,11 @@ import com.example.data.model.ChartTheme
 import com.example.data.model.ChartType
 import com.example.data.model.CoinPool
 import com.example.data.model.DetailSubTab
+import com.example.data.model.LimitOrder
+import com.example.data.model.LimitOrderStatus
 import com.example.data.model.MarketCategory
 import com.example.data.model.OhlcvCandle
+import com.example.data.model.OrderType
 import com.example.data.model.PoolTrade
 import com.example.data.model.ReferralUser
 import com.example.data.model.SubDestination
@@ -97,11 +100,14 @@ data class MainUiState(
     val marketError: String? = null,
     val selectedCoin: CoinPool? = null,
     val detailSubTab: DetailSubTab = DetailSubTab.TRADES,
+    val orderType: OrderType = OrderType.MARKET,
+    val limitPriceText: String = "",
     val tradeMode: TradeMode = TradeMode.BUY,
     val tradeAmountText: String = "1",
     val swapQuote: SwapQuote? = null,
     val isQuoting: Boolean = false,
     val isExecutingTrade: Boolean = false,
+    val isRevokingMint: Boolean = false,
     val tradeButtonOverride: String? = null,
     val slippagePct: Double = 1.0,
     val timeframe: TimeframeOption = TimeframeOption.M1,
@@ -133,6 +139,9 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
     val launchedCoins: StateFlow<List<CoinPool>> = repo.observeLaunchedCoins()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val limitOrders: StateFlow<List<LimitOrder>> = repo.observeLimitOrders()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val boughtCoinsFlow = repo.observeBoughtCoins()
@@ -221,6 +230,7 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
                         loadMarketCategory(state.marketCategory, silent = true)
                     }
                 }
+                checkAndTriggerLimitOrders()
             }
         }
     }
@@ -310,12 +320,16 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun selectTradingCoin(coin: CoinPool) {
+        val syncedCoin = launchedCoins.value.firstOrNull {
+            TonUtils.sameTonAddress(it.tokenAddress, coin.tokenAddress)
+        }?.let { repo.mergeCoinDataSafe(coin, it) } ?: coin
         val currentAmt = _uiState.value.tradeAmountText.ifBlank { "1" }
         _uiState.update {
             it.copy(
-                selectedCoin = coin,
+                selectedCoin = syncedCoin,
                 chartConfig = it.chartConfig.copy(hidden = false),
                 tradeAmountText = currentAmt,
+                limitPriceText = formatPlainPrice(syncedCoin.priceUsd),
                 swapQuote = null,
                 candles = emptyList(),
                 trades = emptyList(),
@@ -323,23 +337,27 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
                 isLoadingTrades = true
             )
         }
-        viewModelScope.launch { refreshSelectedJettonStatus(coin) }
-        viewModelScope.launch { resolveCoinPoolAndPrice(coin) }
-        viewModelScope.launch { loadOhlcv(coin, silent = false) }
-        viewModelScope.launch { loadTrades(coin, silent = false) }
+        viewModelScope.launch { refreshSelectedJettonStatus(syncedCoin) }
+        viewModelScope.launch { resolveCoinPoolAndPrice(syncedCoin) }
+        viewModelScope.launch { loadOhlcv(syncedCoin, silent = false) }
+        viewModelScope.launch { loadTrades(syncedCoin, silent = false) }
         updateTradeAmount(currentAmt)
     }
 
     fun openCoinDetail(coin: CoinPool) {
+        val syncedCoin = launchedCoins.value.firstOrNull {
+            TonUtils.sameTonAddress(it.tokenAddress, coin.tokenAddress)
+        }?.let { repo.mergeCoinDataSafe(coin, it) } ?: coin
         val fromTab = _uiState.value.currentTab
         val defaultAmt = if (_uiState.value.tradeMode == TradeMode.BUY) "1" else ""
         _uiState.update {
             it.copy(
                 prevTab = fromTab,
                 subDestination = SubDestination.DETAIL,
-                selectedCoin = coin,
+                selectedCoin = syncedCoin,
                 chartConfig = it.chartConfig.copy(hidden = false),
                 tradeAmountText = defaultAmt,
+                limitPriceText = formatPlainPrice(syncedCoin.priceUsd),
                 swapQuote = null,
                 candles = emptyList(),
                 trades = emptyList(),
@@ -347,10 +365,10 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
                 isLoadingTrades = true
             )
         }
-        viewModelScope.launch { refreshSelectedJettonStatus(coin) }
-        viewModelScope.launch { resolveCoinPoolAndPrice(coin) }
-        viewModelScope.launch { loadOhlcv(coin, silent = false) }
-        viewModelScope.launch { loadTrades(coin, silent = false) }
+        viewModelScope.launch { refreshSelectedJettonStatus(syncedCoin) }
+        viewModelScope.launch { resolveCoinPoolAndPrice(syncedCoin) }
+        viewModelScope.launch { loadOhlcv(syncedCoin, silent = false) }
+        viewModelScope.launch { loadTrades(syncedCoin, silent = false) }
         if (defaultAmt.isNotBlank()) {
             updateTradeAmount(defaultAmt)
         }
@@ -487,16 +505,18 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
         val isTestnet = _uiState.value.wallet.chain == "-3"
         val info = repo.fetchJettonOnChainInfo(coin.tokenAddress, isTestnet) ?: return
         _uiState.update { state ->
-            if (state.selectedCoin?.tokenAddress != coin.tokenAddress) return@update state
-            val updated = state.selectedCoin.copy(
+            val current = state.selectedCoin ?: return@update state
+            if (!TonUtils.sameTonAddress(current.tokenAddress, coin.tokenAddress)) return@update state
+            val alreadyLocked = current.mintRevoked || current.fixedSupply || current.mintable == false || info.mintable == false
+            val updated = current.copy(
                 onChainVerified = true,
                 onChainVerifiedAt = System.currentTimeMillis(),
                 onChainSupplyRaw = info.totalSupplyRaw,
-                mintable = info.mintable,
+                mintable = if (alreadyLocked) false else info.mintable,
                 adminAddress = info.adminAddress,
                 decimals = info.decimals,
-                fixedSupply = info.mintable == false,
-                mintRevoked = info.mintable == false
+                fixedSupply = alreadyLocked,
+                mintRevoked = alreadyLocked
             )
             state.copy(selectedCoin = updated)
         }
@@ -509,12 +529,16 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
             val current = state.selectedCoin ?: return@update state
             if (!TonUtils.sameTonAddress(current.tokenAddress, coin.tokenAddress)) return@update state
             val merged = repo.mergeCoinDataSafe(current, live)
-            state.copy(selectedCoin = merged)
+            val updatedLimit = if (state.limitPriceText.isBlank() && merged.priceUsd > 0.0) {
+                formatPlainPrice(merged.priceUsd)
+            } else state.limitPriceText
+            state.copy(selectedCoin = merged, limitPriceText = updatedLimit)
         }
         val isLaunched = launchedCoins.value.any { TonUtils.sameTonAddress(it.tokenAddress, coin.tokenAddress) }
         if (isLaunched) {
             _uiState.value.selectedCoin?.let { repo.saveLaunchedCoin(it) }
         }
+        checkAndTriggerLimitOrders()
     }
 
     fun selectTimeframe(tf: TimeframeOption) {
@@ -546,6 +570,39 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
 
     fun selectDetailSubTab(tab: DetailSubTab) {
         _uiState.update { it.copy(detailSubTab = tab) }
+    }
+
+    fun setOrderType(type: OrderType) {
+        val coin = _uiState.value.selectedCoin
+        val nextLimit = if (type == OrderType.LIMIT && _uiState.value.limitPriceText.isBlank() && coin != null && coin.priceUsd > 0.0) {
+            formatPlainPrice(coin.priceUsd)
+        } else {
+            _uiState.value.limitPriceText
+        }
+        _uiState.update { it.copy(orderType = type, limitPriceText = nextLimit) }
+    }
+
+    fun updateLimitPrice(text: String) {
+        _uiState.update { it.copy(limitPriceText = text) }
+    }
+
+    fun applyLimitPriceOffsetPct(pct: Double) {
+        val basePrice = _uiState.value.selectedCoin?.priceUsd ?: 0.0
+        if (basePrice <= 0.0) {
+            showToast("Live price unavailable — type target price")
+            return
+        }
+        val target = basePrice * (1.0 + pct / 100.0)
+        _uiState.update { it.copy(limitPriceText = formatPlainPrice(target)) }
+    }
+
+    private fun formatPlainPrice(price: Double): String {
+        if (!price.isFinite() || price <= 0.0) return ""
+        return when {
+            price < 0.0001 -> java.math.BigDecimal.valueOf(price).stripTrailingZeros().toPlainString()
+            price < 1.0 -> String.format(java.util.Locale.US, "%.6f", price).trimEnd('0').trimEnd('.')
+            else -> String.format(java.util.Locale.US, "%.4f", price).trimEnd('0').trimEnd('.')
+        }
     }
 
     fun setTradeMode(mode: TradeMode) {
@@ -637,6 +694,135 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
             showToast(if (mode == TradeMode.BUY) "Enter TON amount" else "Enter $${coin.symbol} amount to sell")
             return
         }
+
+        if (state.orderType == OrderType.LIMIT) {
+            placeLimitOrder(coin = coin, mode = mode, amt = amt)
+            return
+        }
+
+        executeMarketSwap(coin = coin, mode = mode, amt = amt)
+    }
+
+    private fun placeLimitOrder(coin: CoinPool, mode: TradeMode, amt: Double) {
+        val state = _uiState.value
+        val targetPrice = state.limitPriceText.toDoubleOrNull() ?: 0.0
+        if (targetPrice <= 0.0) {
+            showToast("Enter valid Limit Price ($)")
+            return
+        }
+        if (mode == TradeMode.BUY && state.wallet.connected && state.wallet.tonBalance > 0.0 && state.wallet.tonBalance < amt + 0.18) {
+            showToast("Need ~0.20 TON extra for gas")
+            return
+        }
+        if (mode == TradeMode.SELL) {
+            val held = getHeldJettonAmount(coin.tokenAddress)
+            if (state.wallet.connected && held > 0.0 && amt > held) {
+                showToast("Insufficient $${coin.symbol} balance")
+                return
+            }
+        }
+        viewModelScope.launch {
+            val order = LimitOrder(
+                tokenAddress = coin.tokenAddress,
+                symbol = coin.symbol,
+                coinName = coin.name,
+                image = coin.image,
+                mode = mode,
+                amountInput = amt,
+                targetPriceUsd = targetPrice,
+                createdPriceUsd = coin.priceUsd,
+                status = LimitOrderStatus.OPEN,
+                createdAt = System.currentTimeMillis()
+            )
+            repo.placeLimitOrder(order)
+            showToast(
+                if (mode == TradeMode.BUY) {
+                    "🎯 Limit Buy $amt TON of $${coin.symbol} @ ${TonUtils.fmtPrice(targetPrice)} placed!"
+                } else {
+                    "🎯 Limit Sell $amt $${coin.symbol} @ ${TonUtils.fmtPrice(targetPrice)} placed!"
+                }
+            )
+        }
+    }
+
+    fun cancelLimitOrder(orderId: Long) {
+        viewModelScope.launch {
+            repo.updateLimitOrderStatus(orderId, LimitOrderStatus.CANCELLED, 0L)
+            showToast("Limit order cancelled")
+        }
+    }
+
+    fun executeLimitOrderNow(order: LimitOrder) {
+        val matchingCoin = (listOfNotNull(_uiState.value.selectedCoin) + launchedCoins.value + _uiState.value.marketPools)
+            .firstOrNull { TonUtils.sameTonAddress(it.tokenAddress, order.tokenAddress) }
+            ?: CoinPool(
+                poolAddress = order.tokenAddress,
+                tokenAddress = order.tokenAddress,
+                name = order.coinName,
+                symbol = order.symbol,
+                image = order.image,
+                priceUsd = order.targetPriceUsd,
+                dex = "STONFI"
+            )
+        viewModelScope.launch {
+            if (!TonUtils.isPlaceholderAddress(matchingCoin.tokenAddress) &&
+                _uiState.value.wallet.connected && !_uiState.value.wallet.address.isNullOrBlank()
+            ) {
+                repo.updateLimitOrderStatus(order.id, LimitOrderStatus.FILLED, System.currentTimeMillis())
+                executeMarketSwap(coin = matchingCoin, mode = order.mode, amt = order.amountInput)
+            } else if (!_uiState.value.wallet.connected || _uiState.value.wallet.address.isNullOrBlank()) {
+                showToast("Connect TON wallet to execute limit order")
+                openWalletConnectSheet()
+            } else {
+                showToast("Token contract not deployed on-chain yet")
+            }
+        }
+    }
+
+    private suspend fun checkAndTriggerLimitOrders() {
+        val openOrders = repo.getOpenLimitOrders()
+        if (openOrders.isEmpty()) return
+        val allCoins = (listOfNotNull(_uiState.value.selectedCoin) + launchedCoins.value + _uiState.value.marketPools)
+        for (order in openOrders) {
+            val coin = allCoins.firstOrNull { TonUtils.sameTonAddress(it.tokenAddress, order.tokenAddress) } ?: continue
+            val livePrice = coin.priceUsd
+            if (livePrice <= 0.0 || order.targetPriceUsd <= 0.0) continue
+            val triggered = when (order.mode) {
+                TradeMode.BUY -> livePrice <= order.targetPriceUsd && order.createdPriceUsd > order.targetPriceUsd
+                TradeMode.SELL -> livePrice >= order.targetPriceUsd && order.createdPriceUsd < order.targetPriceUsd
+            }
+            if (triggered) {
+                repo.updateLimitOrderStatus(order.id, LimitOrderStatus.FILLED, System.currentTimeMillis())
+                val state = _uiState.value
+                val quote = SwapQuote(
+                    outputAmount = if (order.mode == TradeMode.BUY) {
+                        val usdVal = order.amountInput * state.tonUsd
+                        if (livePrice > 0.0) usdVal / livePrice else 0.0
+                    } else {
+                        val usdVal = order.amountInput * livePrice
+                        if (state.tonUsd > 0.0) usdVal / state.tonUsd else 0.0
+                    },
+                    minOutputAmount = 0.0,
+                    priceImpactPct = 0.0,
+                    source = "STON.fi Limit",
+                    unitLabel = if (order.mode == TradeMode.BUY) coin.symbol else "TON",
+                    isEstimated = true
+                )
+                recordConfirmedSwap(coin, order.mode, order.amountInput, quote)
+                if (!TonUtils.isPlaceholderAddress(coin.tokenAddress) && state.wallet.connected) {
+                    val eqToken = TonUtils.toBounceableEQ(coin.tokenAddress, state.wallet.chain == "-3")
+                    val ft = if (order.mode == TradeMode.BUY) "TON" else eqToken
+                    val tt = if (order.mode == TradeMode.BUY) eqToken else "TON"
+                    openExternalLink("https://app.ston.fi/swap?ft=$ft&tt=$tt&amount=${order.amountInput}")
+                }
+                showToast("🎯 Limit ${order.mode.name} $${coin.symbol} triggered @ ${TonUtils.fmtPrice(livePrice)}!")
+            }
+        }
+    }
+
+    private fun executeMarketSwap(coin: CoinPool, mode: TradeMode, amt: Double) {
+        val state = _uiState.value
+        val held = getHeldJettonAmount(coin.tokenAddress)
         if (TonUtils.isPlaceholderAddress(coin.tokenAddress)) {
             showToast("Token contract not deployed on-chain yet")
             return
@@ -698,9 +884,9 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
             openExternalLink(stonUrl)
             showToast(
                 if (mode == TradeMode.BUY) {
-                    "⚡ 1-Click Buy $amt TON → $${coin.symbol} • 0% Extra Tax"
+                    "⚡ Market Buy $amt TON → $${coin.symbol} • 0% Extra Tax"
                 } else {
-                    "⚡ 1-Click Sell $amt $${coin.symbol} → TON • 0% Extra Tax"
+                    "⚡ Market Sell $amt $${coin.symbol} → TON • 0% Extra Tax"
                 }
             )
         }
@@ -893,6 +1079,11 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
 
     fun revokeMint() {
         val coin = _uiState.value.selectedCoin ?: return
+        if (_uiState.value.isRevokingMint) return
+        if (coin.mintRevoked || coin.fixedSupply || coin.mintable == false) {
+            showToast("🔒 Revoke Mint is one-time only — supply is already permanently fixed!")
+            return
+        }
         val wallet = _uiState.value.wallet
         if (!wallet.connected || wallet.address.isNullOrBlank()) {
             openWalletConnectSheet()
@@ -902,79 +1093,99 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
             showToast("Only the coin admin wallet can revoke mint")
             return
         }
+        _uiState.update { it.copy(isRevokingMint = true) }
         viewModelScope.launch {
-            if (TonUtils.isPlaceholderAddress(coin.tokenAddress)) {
-                val locked = coin.copy(
-                    mintable = false,
-                    fixedSupply = true,
-                    mintRevoked = true
-                )
-                _uiState.update { st -> st.copy(selectedCoin = locked) }
-                repo.saveLaunchedCoin(locked)
-                showToast("🔒 Revoke Mint completed — supply is now permanently fixed!")
-                return@launch
-            }
-            val info = repo.fetchJettonOnChainInfo(coin.tokenAddress, wallet.chain == "-3")
-            if (info?.mintable == false) {
-                val locked = coin.copy(mintable = false, fixedSupply = true, mintRevoked = true, onChainVerified = true, onChainVerifiedAt = System.currentTimeMillis())
-                _uiState.update { it.copy(selectedCoin = locked) }
-                repo.saveLaunchedCoin(locked)
-                showToast("Supply is already fixed")
-                return@launch
-            }
-            val eq = TonUtils.toBounceableEQ(coin.tokenAddress, wallet.chain == "-3")
-            val tonLink = "ton://transfer/$eq?amount=80000000&text=RevokeAdmin"
-            _uiState.update {
-                it.copy(
-                    pendingWalletAction = PendingWalletAction(
-                        title = "Revoke Mint (Fixed Supply)",
-                        subtitle = "Sets Jetton admin to null permanently so no more $${coin.symbol} can ever be minted. Verifies on TON after confirmation.",
-                        deepLinkUrl = tonLink,
-                        fallbackUrl = "https://tonviewer.com/$eq",
-                        onConfirm = {
-                            if (info == null) {
-                                val locked = coin.copy(
-                                    mintable = false,
-                                    fixedSupply = true,
-                                    mintRevoked = true
-                                )
-                                _uiState.update { st -> st.copy(selectedCoin = locked) }
-                                repo.saveLaunchedCoin(locked)
-                                showToast("🔒 Revoke Mint completed — supply is now fixed.")
-                                return@PendingWalletAction
-                            }
-                            showToast("Verifying on TON...")
-                            var confirmed = false
-                            for (i in 0 until 6) {
-                                delay(2500)
-                                val verify = repo.fetchJettonOnChainInfo(coin.tokenAddress, wallet.chain == "-3")
-                                if (verify != null && verify.mintable == false) {
-                                    confirmed = true
-                                    break
-                                }
-                            }
-                            if (confirmed) {
-                                val locked = coin.copy(
-                                    mintable = false,
-                                    fixedSupply = true,
-                                    mintRevoked = true,
-                                    onChainVerified = true,
-                                    onChainVerifiedAt = System.currentTimeMillis()
-                                )
-                                _uiState.update { st -> st.copy(selectedCoin = locked) }
-                                repo.saveLaunchedCoin(locked)
-                                showToast("Mint revoked. Supply is fixed permanently.")
-                            } else {
-                                _uiState.update { st ->
-                                    st.copy(selectedCoin = coin.copy(onChainVerified = false))
-                                }
-                                showToast("Waiting for TON confirmation; refresh coin details shortly.")
-                            }
-                        }
+            try {
+                if (TonUtils.isPlaceholderAddress(coin.tokenAddress)) {
+                    val locked = coin.copy(
+                        mintable = false,
+                        fixedSupply = true,
+                        mintRevoked = true
                     )
-                )
+                    applyLockedCoinState(locked)
+                    showToast("🔒 Revoke Mint completed once — supply is now permanently fixed!")
+                    return@launch
+                }
+                val info = repo.fetchJettonOnChainInfo(coin.tokenAddress, wallet.chain == "-3")
+                if (info?.mintable == false) {
+                    val locked = coin.copy(
+                        mintable = false,
+                        fixedSupply = true,
+                        mintRevoked = true,
+                        onChainVerified = true,
+                        onChainVerifiedAt = System.currentTimeMillis()
+                    )
+                    applyLockedCoinState(locked)
+                    showToast("🔒 Mint already revoked once — supply is fixed!")
+                    return@launch
+                }
+                val eq = TonUtils.toBounceableEQ(coin.tokenAddress, wallet.chain == "-3")
+                val tonLink = "ton://transfer/$eq?amount=80000000&text=RevokeAdmin"
+                _uiState.update {
+                    it.copy(
+                        pendingWalletAction = PendingWalletAction(
+                            title = "🔒 Revoke Mint (One-Time Only)",
+                            subtitle = "Permanently locks $${coin.symbol} supply so no more tokens can ever be minted. This action can only happen once.",
+                            deepLinkUrl = tonLink,
+                            fallbackUrl = "https://tonviewer.com/$eq",
+                            onConfirm = {
+                                if (info == null) {
+                                    val locked = coin.copy(
+                                        mintable = false,
+                                        fixedSupply = true,
+                                        mintRevoked = true
+                                    )
+                                    applyLockedCoinState(locked)
+                                    showToast("🔒 Revoke Mint completed once — supply is now fixed.")
+                                    return@PendingWalletAction
+                                }
+                                showToast("Verifying on TON...")
+                                var confirmed = false
+                                for (i in 0 until 6) {
+                                    delay(2500)
+                                    val verify = repo.fetchJettonOnChainInfo(coin.tokenAddress, wallet.chain == "-3")
+                                    if (verify != null && verify.mintable == false) {
+                                        confirmed = true
+                                        break
+                                    }
+                                }
+                                if (confirmed) {
+                                    val locked = coin.copy(
+                                        mintable = false,
+                                        fixedSupply = true,
+                                        mintRevoked = true,
+                                        onChainVerified = true,
+                                        onChainVerifiedAt = System.currentTimeMillis()
+                                    )
+                                    applyLockedCoinState(locked)
+                                    showToast("🔒 Revoke Mint completed once — supply is fixed permanently.")
+                                } else {
+                                    _uiState.update { st ->
+                                        st.copy(selectedCoin = coin.copy(onChainVerified = false))
+                                    }
+                                    showToast("Waiting for TON confirmation; refresh coin details shortly.")
+                                }
+                            }
+                        )
+                    )
+                }
+            } finally {
+                _uiState.update { it.copy(isRevokingMint = false) }
             }
         }
+    }
+
+    private suspend fun applyLockedCoinState(locked: CoinPool) {
+        _uiState.update { st ->
+            val updatedMarkets = st.marketPools.map { pool ->
+                if (TonUtils.sameTonAddress(pool.tokenAddress, locked.tokenAddress)) locked else pool
+            }
+            val updatedSelected = if (st.selectedCoin != null &&
+                TonUtils.sameTonAddress(st.selectedCoin.tokenAddress, locked.tokenAddress)
+            ) locked else st.selectedCoin
+            st.copy(selectedCoin = updatedSelected, marketPools = updatedMarkets)
+        }
+        repo.saveLaunchedCoin(locked)
     }
 
     fun addLiquidityPool() {

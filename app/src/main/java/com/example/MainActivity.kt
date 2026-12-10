@@ -116,6 +116,7 @@ fun BabyTastingApp(viewModel: TradingViewModel) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val launchedCoins by viewModel.launchedCoins.collectAsStateWithLifecycle()
+    val limitOrders by viewModel.limitOrders.collectAsStateWithLifecycle()
     val userLaunches by viewModel.userLaunches.collectAsStateWithLifecycle()
     val userStock by viewModel.userStock.collectAsStateWithLifecycle()
 
@@ -300,6 +301,11 @@ fun BabyTastingApp(viewModel: TradingViewModel) {
                                         isLoadingChart = state.isLoadingChart,
                                         tradeMode = state.tradeMode,
                                         tradeAmountText = state.tradeAmountText,
+                                        orderType = state.orderType,
+                                        limitPriceText = state.limitPriceText,
+                                        coinLimitOrders = limitOrders.filter {
+                                            TonUtils.sameTonAddress(it.tokenAddress, selected.tokenAddress)
+                                        },
                                         swapQuote = state.swapQuote,
                                         isQuoting = state.isQuoting,
                                         isExecutingTrade = state.isExecutingTrade,
@@ -320,12 +326,17 @@ fun BabyTastingApp(viewModel: TradingViewModel) {
                                         onOpenChartEdit = { viewModel.openChartEditSheet() },
                                         onDeleteChartOrLines = { viewModel.deleteChartOrLines() },
                                         onRestoreChart = { viewModel.restoreChart() },
+                                        onSelectOrderType = { viewModel.setOrderType(it) },
+                                        onLimitPriceChange = { viewModel.updateLimitPrice(it) },
+                                        onLimitOffsetPct = { viewModel.applyLimitPriceOffsetPct(it) },
                                         onSetTradeMode = { m -> viewModel.setTradeMode(m) },
                                         onTradeAmountChange = { txt -> viewModel.updateTradeAmount(txt) },
                                         onQuickSellPct = { pct -> viewModel.applyQuickSellPct(pct) },
                                         onExecuteSwap = { viewModel.executeSwap() },
                                         onOneClickBuy = { viewModel.executeOneClickTrade(TradeMode.BUY) },
                                         onOneClickSell = { viewModel.executeOneClickTrade(TradeMode.SELL) },
+                                        onFillLimitOrder = { viewModel.executeLimitOrderNow(it) },
+                                        onCancelLimitOrder = { viewModel.cancelLimitOrder(it) },
                                         onMintFullSupply = { viewModel.mintFullSupply() },
                                         onOpenMintMore = { viewModel.openMintMoreSheet() },
                                         onAddLiquidityPool = { viewModel.addLiquidityPool() },
@@ -408,6 +419,9 @@ fun BabyTastingApp(viewModel: TradingViewModel) {
                                         isLoadingChart = state.isLoadingChart,
                                         tradeMode = state.tradeMode,
                                         tradeAmountText = state.tradeAmountText,
+                                        orderType = state.orderType,
+                                        limitPriceText = state.limitPriceText,
+                                        limitOrders = limitOrders,
                                         swapQuote = state.swapQuote,
                                         isQuoting = state.isQuoting,
                                         isExecutingTrade = state.isExecutingTrade,
@@ -422,11 +436,16 @@ fun BabyTastingApp(viewModel: TradingViewModel) {
                                         onOpenChartEdit = { viewModel.openChartEditSheet() },
                                         onDeleteChartOrLines = { viewModel.deleteChartOrLines() },
                                         onRestoreChart = { viewModel.restoreChart() },
+                                        onSelectOrderType = { viewModel.setOrderType(it) },
+                                        onLimitPriceChange = { viewModel.updateLimitPrice(it) },
+                                        onLimitOffsetPct = { viewModel.applyLimitPriceOffsetPct(it) },
                                         onSetTradeMode = { viewModel.setTradeMode(it) },
                                         onTradeAmountChange = { viewModel.updateTradeAmount(it) },
                                         onQuickSellPct = { viewModel.applyQuickSellPct(it) },
                                         onOneClickBuy = { viewModel.executeOneClickTrade(TradeMode.BUY) },
-                                        onOneClickSell = { viewModel.executeOneClickTrade(TradeMode.SELL) }
+                                        onOneClickSell = { viewModel.executeOneClickTrade(TradeMode.SELL) },
+                                        onFillLimitOrder = { viewModel.executeLimitOrderNow(it) },
+                                        onCancelLimitOrder = { viewModel.cancelLimitOrder(it) }
                                     )
 
                                     TopTab.LAUNCH -> LaunchScreen(

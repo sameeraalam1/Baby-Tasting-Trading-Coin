@@ -4,11 +4,14 @@ import com.example.data.local.AppDao
 import com.example.data.local.BoughtCoinEntity
 import com.example.data.local.CostBasisEntity
 import com.example.data.local.LaunchedCoinEntity
+import com.example.data.local.LimitOrderEntity
 import com.example.data.local.LocalTradeEntity
 import com.example.data.local.PreferencesManager
 import com.example.data.model.CoinPool
 import com.example.data.model.JettonHolding
 import com.example.data.model.JettonOnChainInfo
+import com.example.data.model.LimitOrder
+import com.example.data.model.LimitOrderStatus
 import com.example.data.model.OhlcvCandle
 import com.example.data.model.PoolTrade
 import com.example.data.model.ReferralUser
@@ -327,6 +330,37 @@ class TradingRepository(
         return quote?.copy(unitLabel = if (mode == TradeMode.BUY) "$${pool.symbol}" else "TON")
     }
 
+    fun observeLimitOrders(): Flow<List<LimitOrder>> =
+        dao.observeLimitOrders().map { list -> list.map { it.toLimitOrder() } }
+
+    suspend fun getOpenLimitOrders(): List<LimitOrder> =
+        dao.getOpenLimitOrders().map { it.toLimitOrder() }
+
+    suspend fun placeLimitOrder(order: LimitOrder): Long =
+        dao.insertLimitOrder(
+            LimitOrderEntity(
+                tokenAddress = order.tokenAddress,
+                symbol = order.symbol,
+                coinName = order.coinName,
+                image = order.image,
+                mode = order.mode.name,
+                amountInput = order.amountInput,
+                targetPriceUsd = order.targetPriceUsd,
+                createdPriceUsd = order.createdPriceUsd,
+                status = order.status.name,
+                createdAt = order.createdAt,
+                filledAt = order.filledAt
+            )
+        )
+
+    suspend fun updateLimitOrderStatus(id: Long, status: LimitOrderStatus, filledAt: Long = 0L) {
+        dao.updateLimitOrderStatus(id, status.name, filledAt)
+    }
+
+    suspend fun deleteLimitOrder(id: Long) {
+        dao.deleteLimitOrder(id)
+    }
+
     suspend fun fetchReferrals(codes: List<String>): List<ReferralUser> =
         api.fetchFirebaseReferrals(codes)
 
@@ -340,6 +374,8 @@ class TradingRepository(
         val validPatchPool = patch.poolAddress.isNotBlank() &&
             !TonUtils.isPlaceholderAddress(patch.poolAddress) &&
             patch.poolAddress != patch.tokenAddress
+        val lockedForever = base.mintRevoked || base.fixedSupply || base.mintable == false ||
+            patch.mintRevoked || patch.fixedSupply || patch.mintable == false
         return base.copy(
             name = patch.name.ifBlank { base.name },
             symbol = patch.symbol.ifBlank { base.symbol },
@@ -354,6 +390,10 @@ class TradingRepository(
             vol24h = maxOf(base.vol24h, patch.vol24h),
             tx24h = maxOf(base.tx24h, patch.tx24h),
             change24h = if (patch.change24h != 0.0) patch.change24h else base.change24h,
+            supply = maxOf(base.supply, patch.supply),
+            mintable = if (lockedForever) false else (base.mintable ?: patch.mintable),
+            fixedSupply = lockedForever,
+            mintRevoked = lockedForever,
             telegramLink = patch.telegramLink.ifBlank { base.telegramLink },
             xLink = patch.xLink.ifBlank { base.xLink },
             coinLink = patch.coinLink.ifBlank { base.coinLink }

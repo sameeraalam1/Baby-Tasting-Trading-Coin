@@ -41,4 +41,19 @@ interface AppDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertLocalTrade(trade: LocalTradeEntity)
+
+    @Query("SELECT * FROM limit_orders ORDER BY createdAt DESC")
+    fun observeLimitOrders(): Flow<List<LimitOrderEntity>>
+
+    @Query("SELECT * FROM limit_orders WHERE status = 'OPEN' ORDER BY createdAt DESC")
+    suspend fun getOpenLimitOrders(): List<LimitOrderEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertLimitOrder(order: LimitOrderEntity): Long
+
+    @Query("UPDATE limit_orders SET status = :status, filledAt = :filledAt WHERE id = :id")
+    suspend fun updateLimitOrderStatus(id: Long, status: String, filledAt: Long)
+
+    @Query("DELETE FROM limit_orders WHERE id = :id")
+    suspend fun deleteLimitOrder(id: Long)
 }

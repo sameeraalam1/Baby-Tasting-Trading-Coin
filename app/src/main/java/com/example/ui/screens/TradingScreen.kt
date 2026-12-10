@@ -49,7 +49,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.ChartConfig
 import com.example.data.model.CoinPool
+import com.example.data.model.LimitOrder
 import com.example.data.model.OhlcvCandle
+import com.example.data.model.OrderType
 import com.example.data.model.PoolTrade
 import com.example.data.model.SwapQuote
 import com.example.data.model.TimeframeOption
@@ -57,6 +59,8 @@ import com.example.data.model.TradeMode
 import com.example.ui.components.CandlestickChart
 import com.example.ui.components.CoinAvatar
 import com.example.ui.components.GhostButton
+import com.example.ui.components.LimitOrdersListCard
+import com.example.ui.components.OrderTypeAndLimitPriceBlock
 import com.example.ui.components.PillBadge
 import com.example.ui.components.PillTone
 import com.example.ui.components.StatBox
@@ -92,6 +96,9 @@ fun TradingScreen(
     isLoadingChart: Boolean,
     tradeMode: TradeMode,
     tradeAmountText: String,
+    orderType: OrderType,
+    limitPriceText: String,
+    limitOrders: List<LimitOrder>,
     swapQuote: SwapQuote?,
     isQuoting: Boolean,
     isExecutingTrade: Boolean,
@@ -106,11 +113,16 @@ fun TradingScreen(
     onOpenChartEdit: () -> Unit,
     onDeleteChartOrLines: () -> Unit,
     onRestoreChart: () -> Unit,
+    onSelectOrderType: (OrderType) -> Unit,
+    onLimitPriceChange: (String) -> Unit,
+    onLimitOffsetPct: (Double) -> Unit,
     onSetTradeMode: (TradeMode) -> Unit,
     onTradeAmountChange: (String) -> Unit,
     onQuickSellPct: (Int) -> Unit,
     onOneClickBuy: () -> Unit,
-    onOneClickSell: () -> Unit
+    onOneClickSell: () -> Unit,
+    onFillLimitOrder: (LimitOrder) -> Unit,
+    onCancelLimitOrder: (Long) -> Unit
 ) {
     val coinChoices = remember(launchedCoins, marketPools, selectedCoin) {
         val map = linkedMapOf<String, CoinPool>()
@@ -362,7 +374,7 @@ fun TradingScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "1-CLICK SWAP TERMINAL",
+                                    text = if (orderType == OrderType.LIMIT) "LIMIT ORDER TERMINAL" else "1-CLICK SWAP TERMINAL",
                                     color = TextMuted,
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.ExtraBold
@@ -375,6 +387,15 @@ fun TradingScreen(
                                     fontFamily = JetBrainsMono
                                 )
                             }
+
+                            OrderTypeAndLimitPriceBlock(
+                                orderType = orderType,
+                                livePriceUsd = selectedCoin.priceUsd,
+                                limitPriceText = limitPriceText,
+                                onSelectOrderType = onSelectOrderType,
+                                onLimitPriceChange = onLimitPriceChange,
+                                onLimitOffsetPct = onLimitOffsetPct
+                            )
 
                             // Input mode switcher for preview quote unit
                             Row(
@@ -545,10 +566,10 @@ fun TradingScreen(
                                         .testTag("one_click_buy_button")
                                 ) {
                                     Text(
-                                        text = if (isExecutingTrade && tradeMode == TradeMode.BUY && tradeButtonOverride != null) {
-                                            tradeButtonOverride
-                                        } else {
-                                            "⚡ Buy ${selectedCoin.symbol}"
+                                        text = when {
+                                            isExecutingTrade && tradeMode == TradeMode.BUY && tradeButtonOverride != null -> tradeButtonOverride
+                                            orderType == OrderType.LIMIT -> "🎯 Limit Buy ${selectedCoin.symbol}"
+                                            else -> "⚡ Buy ${selectedCoin.symbol}"
                                         },
                                         fontSize = 13.5.sp,
                                         fontWeight = FontWeight.Black,
@@ -571,10 +592,10 @@ fun TradingScreen(
                                         .testTag("one_click_sell_button")
                                 ) {
                                     Text(
-                                        text = if (isExecutingTrade && tradeMode == TradeMode.SELL && tradeButtonOverride != null) {
-                                            tradeButtonOverride
-                                        } else {
-                                            "⚡ Sell ${selectedCoin.symbol}"
+                                        text = when {
+                                            isExecutingTrade && tradeMode == TradeMode.SELL && tradeButtonOverride != null -> tradeButtonOverride
+                                            orderType == OrderType.LIMIT -> "🎯 Limit Sell ${selectedCoin.symbol}"
+                                            else -> "⚡ Sell ${selectedCoin.symbol}"
                                         },
                                         fontSize = 13.5.sp,
                                         fontWeight = FontWeight.Black,
@@ -585,6 +606,15 @@ fun TradingScreen(
                             }
                         }
                     }
+                }
+
+                // Active & Recent Limit Orders
+                item {
+                    LimitOrdersListCard(
+                        orders = limitOrders,
+                        onFillNow = onFillLimitOrder,
+                        onCancel = onCancelLimitOrder
+                    )
                 }
 
                 // Live Chart Card
