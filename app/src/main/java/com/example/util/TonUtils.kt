@@ -100,6 +100,37 @@ object TonUtils {
         return if (isTelegram) "https://t.me/$v" else "https://x.com/$v"
     }
 
+    fun normalizeAnySocialUrl(value: String?): String {
+        val v = value.orEmpty().trim()
+        if (v.isEmpty()) return ""
+        if (v.startsWith("https://", ignoreCase = true)) return v
+        if (v.startsWith("http://", ignoreCase = true)) return "https://" + v.substring(7)
+        if (v.startsWith("@")) return "https://t.me/${v.substring(1)}"
+        if (v.contains(".")) return "https://$v"
+        return ""
+    }
+
+    fun inferSocialLabel(url: String, customLabel: String = ""): String {
+        val lbl = customLabel.trim()
+        if (lbl.isNotEmpty()) return lbl.take(24)
+        val low = url.lowercase(Locale.ROOT)
+        return when {
+            "t.me/" in low || "telegram." in low -> "Telegram"
+            "x.com/" in low || "twitter.com/" in low -> "X"
+            "discord." in low -> "Discord"
+            "instagram.com" in low -> "Instagram"
+            "youtube.com" in low || "youtu.be" in low -> "YouTube"
+            "tiktok.com" in low -> "TikTok"
+            "github.com" in low -> "GitHub"
+            "medium.com" in low -> "Medium"
+            else -> {
+                val host = low.removePrefix("https://").removePrefix("http://")
+                    .substringBefore("/").removePrefix("www.")
+                host.substringBefore(".").replaceFirstChar { it.uppercase() }.ifBlank { "Link" }
+            }
+        }
+    }
+
     fun isValidHttpsUrl(url: String?): Boolean {
         val s = url.orEmpty().trim()
         return s.matches(Regex("""^https://[^\s"'<>]+$""", RegexOption.IGNORE_CASE))

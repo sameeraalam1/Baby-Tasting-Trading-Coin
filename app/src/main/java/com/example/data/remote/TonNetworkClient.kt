@@ -510,6 +510,15 @@ class TonNetworkClient {
                 initialLiquidityTon = c.dbl("initialLiquidityTon"),
                 telegramLink = c.str("telegramLink"),
                 xLink = c.str("xLink"),
+                socialLinks = c["socialLinks"]?.let { el ->
+                    runCatching {
+                        el.jsonArray.mapNotNull { item ->
+                            val o = item.asObj() ?: return@mapNotNull null
+                            val url = o.str("url")
+                            if (url.isBlank()) null else com.example.data.model.SocialLink(o.str("label"), url)
+                        }
+                    }.getOrDefault(emptyList())
+                } ?: emptyList(),
                 coinLink = c.str("coinLink"),
                 ownerId = c.str("ownerId"),
                 ownerTgId = c.str("ownerTgId"),
@@ -549,6 +558,16 @@ class TonNetworkClient {
                 put("description", coin.description)
                 put("telegramLink", coin.telegramLink)
                 put("xLink", coin.xLink)
+                put("socialLinks", buildJsonArray {
+                    coin.socialLinks.forEach { link ->
+                        if (TonUtils.isValidHttpsUrl(link.url)) {
+                            add(buildJsonObject {
+                                put("label", link.label.ifBlank { TonUtils.inferSocialLabel(link.url) })
+                                put("url", link.url)
+                            })
+                        }
+                    }
+                })
                 put("dex", coin.dex)
                 put("hasLiquidityPool", coin.hasLiquidityPool)
                 put("priceUsd", coin.priceUsd)
@@ -650,9 +669,18 @@ class TonNetworkClient {
             val eqAddr = TonUtils.toBounceableEQ(coin.tokenAddress)
             val coinLink = coin.coinLink.ifBlank { TonUtils.buildCoinBuySellLink(coin.tokenAddress) }
             val safeDesc = coin.description.trim().take(420)
+            val extraSocials = coin.socialLinks.filter {
+                TonUtils.isValidHttpsUrl(it.url) &&
+                    !it.url.equals(coin.telegramLink, ignoreCase = true) &&
+                    !it.url.equals(coin.xLink, ignoreCase = true)
+            }
             val socials = buildString {
                 if (TonUtils.isValidHttpsUrl(coin.telegramLink)) append("\n✈️ ${coin.telegramLink}")
                 if (TonUtils.isValidHttpsUrl(coin.xLink)) append("\n𝕏 ${coin.xLink}")
+                extraSocials.forEach { s ->
+                    val lbl = s.label.ifBlank { TonUtils.inferSocialLabel(s.url) }
+                    append("\n🔗 $lbl: ${s.url}")
+                }
             }
             val caption = buildString {
                 append("🚀 <b>New Coin Launched on ${Constants.APP_SHORT_NAME}!</b>\n\n")
@@ -682,6 +710,14 @@ class TonNetworkClient {
                     add(buildJsonObject { put("text", "𝕏 X"); put("url", coin.xLink) })
                 }
             }
+            val extraRows = extraSocials.chunked(2).map { chunk ->
+                buildJsonArray {
+                    chunk.forEach { s ->
+                        val lbl = s.label.ifBlank { TonUtils.inferSocialLabel(s.url) }
+                        add(buildJsonObject { put("text", "🔗 $lbl"); put("url", s.url) })
+                    }
+                }
+            }
             val body = buildJsonObject {
                 put("caption", caption)
                 if (TonUtils.isValidHttpsUrl(coin.image)) put("imageUrl", coin.image)
@@ -689,6 +725,7 @@ class TonNetworkClient {
                     put("inline_keyboard", buildJsonArray {
                         if (row1.isNotEmpty()) add(row1)
                         add(row2)
+                        extraRows.forEach { add(it) }
                     })
                 })
             }

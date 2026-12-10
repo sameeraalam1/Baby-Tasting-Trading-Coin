@@ -3,6 +3,11 @@ package com.example.data.local
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.example.data.model.CoinPool
+import com.example.data.model.SocialLink
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+private val entityJson = Json { ignoreUnknownKeys = true }
 
 @Entity(tableName = "launched_coins")
 data class LaunchedCoinEntity(
@@ -27,6 +32,7 @@ data class LaunchedCoinEntity(
     val initialLiquidityTon: Double,
     val telegramLink: String,
     val xLink: String,
+    val socialLinksJson: String = "[]",
     val coinLink: String,
     val ownerId: String,
     val ownerTgId: String,
@@ -63,6 +69,9 @@ data class LaunchedCoinEntity(
         initialLiquidityTon = initialLiquidityTon,
         telegramLink = telegramLink,
         xLink = xLink,
+        socialLinks = runCatching {
+            entityJson.decodeFromString<List<SocialLink>>(socialLinksJson)
+        }.getOrDefault(emptyList()),
         coinLink = coinLink,
         ownerId = ownerId,
         ownerTgId = ownerTgId,
@@ -102,6 +111,9 @@ data class LaunchedCoinEntity(
             initialLiquidityTon = coin.initialLiquidityTon,
             telegramLink = coin.telegramLink,
             xLink = coin.xLink,
+            socialLinksJson = runCatching {
+                entityJson.encodeToString(coin.socialLinks)
+            }.getOrDefault("[]"),
             coinLink = coin.coinLink,
             ownerId = coin.ownerId,
             ownerTgId = coin.ownerTgId,

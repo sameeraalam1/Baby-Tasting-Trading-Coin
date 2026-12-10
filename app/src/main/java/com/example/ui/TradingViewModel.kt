@@ -21,6 +21,7 @@ import com.example.data.model.OhlcvCandle
 import com.example.data.model.OrderType
 import com.example.data.model.PoolTrade
 import com.example.data.model.ReferralUser
+import com.example.data.model.SocialLink
 import com.example.data.model.SubDestination
 import com.example.data.model.SwapQuote
 import com.example.data.model.TimeframeOption
@@ -56,8 +57,12 @@ data class LaunchFormState(
     val imageUrl: String = "",
     val pickedImageUri: String = "",
     val uploadedGitHubUrl: String = "",
+    val isUploadingImage: Boolean = false,
+    val imageUploadStatus: String = "",
+    val imageUploadError: String = "",
     val telegramLink: String = "",
     val xLink: String = "",
+    val extraLinks: List<SocialLink> = emptyList(),
     val tokenAddress: String = "",
     val supply: String = "1000000000",
     val decimals: String = "9",
@@ -1309,6 +1314,27 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
         _uiState.update { it.copy(launchForm = transform(it.launchForm)) }
     }
 
+    fun addLaunchExtraLink() {
+        updateLaunchForm { st ->
+            st.copy(extraLinks = st.extraLinks + SocialLink(label = "", url = ""))
+        }
+    }
+
+    fun updateLaunchExtraLink(index: Int, label: String, url: String) {
+        updateLaunchForm { st ->
+            val updated = st.extraLinks.mapIndexed { i, item ->
+                if (i == index) SocialLink(label = label, url = url) else item
+            }
+            st.copy(extraLinks = updated)
+        }
+    }
+
+    fun removeLaunchExtraLink(index: Int) {
+        updateLaunchForm { st ->
+            st.copy(extraLinks = st.extraLinks.filterIndexed { i, _ -> i != index })
+        }
+    }
+
     fun onLaunchImagePicked(uri: Uri?) {
         uri ?: return
         _uiState.update {
@@ -1316,9 +1342,80 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
                 launchForm = it.launchForm.copy(
                     pickedImageUri = uri.toString(),
                     imageUrl = "",
-                    uploadedGitHubUrl = ""
+                    uploadedGitHubUrl = "",
+                    isUploadingImage = true,
+                    imageUploadStatus = "Generating public HTTPS image URL...",
+                    imageUploadError = ""
                 )
             )
+        }
+        uploadPickedLaunchImage(uri)
+    }
+
+    fun retryAutoImageUpload() {
+        val uriStr = _uiState.value.launchForm.pickedImageUri
+        if (uriStr.isBlank()) return
+        _uiState.update {
+            it.copy(
+                launchForm = it.launchForm.copy(
+                    isUploadingImage = true,
+                    imageUploadStatus = "Retrying image URL generation...",
+                    imageUploadError = ""
+                )
+            )
+        }
+        uploadPickedLaunchImage(Uri.parse(uriStr))
+    }
+
+    private fun uploadPickedLaunchImage(uri: Uri) {
+        viewModelScope.launch {
+            val b64 = encodeImageUriToDataUrl(uri)
+            if (b64 == null) {
+                _uiState.update {
+                    it.copy(
+                        launchForm = it.launchForm.copy(
+                            isUploadingImage = false,
+                            imageUploadStatus = "",
+                            imageUploadError = "Could not read selected image (max 2MB)"
+                        )
+                    )
+                }
+                return@launch
+            }
+            val sym = _uiState.value.launchForm.symbol.trim().lowercase()
+                .replace(Regex("[^a-z0-9]"), "")
+                .ifBlank { "coin" }
+            val filename = "${sym}_${System.currentTimeMillis().toString(36)}.jpg"
+            val uploadRes = api.uploadImageToGitHub(b64, filename)
+            if (uploadRes.isSuccess) {
+                val url = uploadRes.getOrThrow()
+                _uiState.update { st ->
+                    // Guard against stale callback if user changed/cleared the picked image
+                    if (st.launchForm.pickedImageUri != uri.toString()) return@update st
+                    st.copy(
+                        launchForm = st.launchForm.copy(
+                            imageUrl = url,
+                            uploadedGitHubUrl = url,
+                            isUploadingImage = false,
+                            imageUploadStatus = "Public HTTPS image URL ready",
+                            imageUploadError = ""
+                        )
+                    )
+                }
+                showToast("Image URL generated automatically!")
+            } else {
+                val err = uploadRes.exceptionOrNull()?.message ?: "Upload failed"
+                _uiState.update { st ->
+                    if (st.launchForm.pickedImageUri != uri.toString()) return@update st
+                    st.copy(
+                        launchForm = st.launchForm.copy(
+                            isUploadingImage = false,
+                            imageUploadStatus = "",
+                            imageUploadError = err
+                        )
+                    )
+                }
+            }
         }
     }
 
@@ -1332,6 +1429,10 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
 
         if (name.isEmpty() || symbol.isEmpty() || desc.isEmpty()) {
             showToast("Fill Name, Symbol & Description")
+            return
+        }
+        if (f.isUploadingImage) {
+            showToast("Generating image URL, please wait a moment...")
             return
         }
         if (rawImgUrl.isEmpty() && f.pickedImageUri.isEmpty()) {
@@ -1356,6 +1457,11 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
         val initialLiqTon = max(0.0, f.initialLiquidityTon.toDoubleOrNull() ?: 0.0)
         val tgLink = TonUtils.normalizeSocialUrl(f.telegramLink, isTelegram = true)
         val xLink = TonUtils.normalizeSocialUrl(f.xLink, isTelegram = false)
+        val normalizedSocials = f.extraLinks.mapNotNull { entry ->
+            val norm = TonUtils.normalizeAnySocialUrl(entry.url)
+            if (!TonUtils.isValidHttpsUrl(norm)) null
+            else SocialLink(label = TonUtils.inferSocialLabel(norm, entry.label), url = norm)
+        }.distinctBy { it.url.lowercase() }
 
         val reqTon = if (customAddr.isNotEmpty()) {
             Constants.LAUNCH_FEE_TON + 0.05
@@ -1369,21 +1475,17 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
 
         updateLaunchForm { it.copy(isSubmitting = true, statusText = "Preparing Launch...") }
         viewModelScope.launch {
-            var finalImageUrl = rawImgUrl
+            var finalImageUrl = rawImgUrl.ifBlank { f.uploadedGitHubUrl }
             if (finalImageUrl.isEmpty() && f.pickedImageUri.isNotEmpty()) {
-                if (f.uploadedGitHubUrl.isNotBlank()) {
-                    finalImageUrl = f.uploadedGitHubUrl
-                } else {
-                    updateLaunchForm { it.copy(statusText = "Uploading Image to GitHub...") }
-                    val b64 = encodeImageUriToDataUrl(Uri.parse(f.pickedImageUri))
-                    if (b64 != null) {
-                        val uploadRes = api.uploadImageToGitHub(b64, "${symbol.lowercase()}.jpg")
-                        if (uploadRes.isSuccess) {
-                            finalImageUrl = uploadRes.getOrThrow()
-                            updateLaunchForm { it.copy(uploadedGitHubUrl = finalImageUrl) }
-                        } else {
-                            finalImageUrl = f.pickedImageUri
-                        }
+                updateLaunchForm { it.copy(statusText = "Generating Image URL...") }
+                val b64 = encodeImageUriToDataUrl(Uri.parse(f.pickedImageUri))
+                if (b64 != null) {
+                    val uploadRes = api.uploadImageToGitHub(b64, "${symbol.lowercase()}.jpg")
+                    if (uploadRes.isSuccess) {
+                        finalImageUrl = uploadRes.getOrThrow()
+                        updateLaunchForm { it.copy(imageUrl = finalImageUrl, uploadedGitHubUrl = finalImageUrl) }
+                    } else {
+                        finalImageUrl = f.pickedImageUri
                     }
                 }
             }
@@ -1428,6 +1530,7 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
                                 imageUrl = finalImageUrl,
                                 telegramLink = tgLink,
                                 xLink = xLink,
+                                socialLinks = normalizedSocials,
                                 tokenAddress = resolvedAddr,
                                 supplyHuman = supplyHuman,
                                 decimals = decimals,
@@ -1448,6 +1551,7 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
         imageUrl: String,
         telegramLink: String,
         xLink: String,
+        socialLinks: List<SocialLink> = emptyList(),
         tokenAddress: String,
         supplyHuman: Double,
         decimals: Int,
@@ -1484,6 +1588,7 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
             initialLiquidityTon = initialLiquidityTon,
             telegramLink = telegramLink,
             xLink = xLink,
+            socialLinks = socialLinks,
             coinLink = coinLink,
             ownerId = state.userProfile.userKey,
             ownerTgId = state.userProfile.tgId,

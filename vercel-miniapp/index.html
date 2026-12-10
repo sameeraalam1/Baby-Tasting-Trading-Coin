@@ -1,0 +1,1491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>Baby Tasting Trading Coin</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@tonconnect/ui@2.0.9/dist/tonconnect-ui.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+:root{
+  --bg:#070a10;
+  --surface:#0e131e;
+  --card:#131a29;
+  --card-hover:#192236;
+  --inner:#0a0f19;
+  --border:#1f293d;
+  --text:#f8fafc;
+  --muted:#7c8ba1;
+  --green:#00e676;
+  --green-dim:rgba(0,230,118,.14);
+  --red:#ff4d6d;
+  --red-dim:rgba(255,77,109,.14);
+  --gold:#ffd166;
+  --gold-dim:rgba(255,209,102,.15);
+  --blue:#38bdf8;
+  --blue-dim:rgba(56,189,248,.14);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif}
+html,body{background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+body{padding-bottom:84px}
+button,input,textarea,select{font:inherit;color:inherit}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}
+
+/* Header */
+.header{
+  position:sticky;top:0;z-index:50;
+  background:rgba(7,10,16,.92);backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--border);
+  padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;
+}
+.brand{display:flex;align-items:center;gap:9px;cursor:pointer;min-width:0}
+.brand-logo{width:34px;height:34px;border-radius:50%;overflow:hidden;border:1px solid rgba(0,230,118,.35);flex-shrink:0;background:var(--inner)}
+.brand-logo img{width:100%;height:100%;object-fit:cover;display:block}
+.brand-title{font-weight:900;font-size:15px;display:flex;align-items:center;gap:6px}
+.brand-sub{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wallet-chip{
+  background:var(--card);border:1px solid var(--border);border-radius:12px;
+  padding:6px 11px;text-align:right;cursor:pointer;flex-shrink:0;
+}
+.wallet-chip .val{font-size:12.5px;font-weight:800;display:block}
+.wallet-chip .sub{font-size:10px;font-weight:700;color:var(--green);display:block}
+.wallet-chip .sub.off{color:var(--muted)}
+
+/* Layout */
+.container{max-width:600px;margin:0 auto;padding:12px}
+.section{display:none;animation:fadeUp .18s ease}
+.section.active{display:block}
+@keyframes fadeUp{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+
+/* Common Cards & Pills */
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px;margin-bottom:10px}
+.koth-card{
+  background:radial-gradient(circle at top right,rgba(255,209,102,.15),var(--card) 70%);
+  border:1px solid rgba(255,209,102,.42);border-radius:14px;padding:12px;margin-bottom:10px;cursor:pointer;
+}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:800;padding:2px 7px;border-radius:6px;white-space:nowrap}
+.pill-green{background:var(--green-dim);color:var(--green)}
+.pill-red{background:var(--red-dim);color:var(--red)}
+.pill-gold{background:var(--gold-dim);color:var(--gold)}
+.pill-blue{background:var(--blue-dim);color:var(--blue)}
+
+/* Buttons & Inputs */
+.btn{
+  width:100%;min-height:46px;padding:11px 14px;border:none;border-radius:12px;
+  font-size:13.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  transition:transform .08s ease,opacity .15s ease;
+}
+.btn:active{transform:scale(.98)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn-green{background:var(--green);color:#03150a}
+.btn-red{background:var(--red);color:#fff}
+.btn-blue{background:var(--blue);color:#041520}
+.btn-gold{background:var(--gold);color:#1b1302}
+.btn-ghost{
+  width:auto;min-height:38px;padding:7px 12px;border-radius:10px;
+  background:var(--inner);border:1px solid var(--border);color:var(--text);font-size:12px;font-weight:700;cursor:pointer;
+}
+.field-label{display:block;font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:5px}
+.input{
+  width:100%;background:var(--inner);border:1px solid var(--border);border-radius:11px;
+  padding:10px 12px;font-size:13.5px;color:var(--text);outline:none;
+}
+.input:focus{border-color:var(--green)}
+textarea.input{min-height:74px;resize:vertical}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+
+/* Segment & Pills */
+.tabs-row{display:flex;gap:7px;overflow-x:auto;padding-bottom:2px;margin-bottom:10px;scrollbar-width:none}
+.tabs-row::-webkit-scrollbar{display:none}
+.tab-chip{
+  background:var(--card);border:1px solid var(--border);color:var(--muted);
+  padding:7px 13px;border-radius:20px;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer;
+}
+.tab-chip.active{background:var(--green);color:#03150a;border-color:var(--green)}
+.seg-box{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--inner);padding:4px;border-radius:12px;border:1px solid var(--border);margin-bottom:10px}
+.seg-btn{padding:9px;border:none;border-radius:9px;background:transparent;color:var(--muted);font-size:12.5px;font-weight:800;cursor:pointer}
+.seg-btn.buy.active{background:var(--green);color:#03150a}
+.seg-btn.sell.active{background:var(--red);color:#fff}
+.seg-btn.market.active{background:var(--blue);color:#041520}
+.seg-btn.limit.active{background:var(--gold);color:#1b1302}
+.preset-btn{
+  background:var(--inner);border:1px solid var(--border);border-radius:9px;padding:7px 4px;
+  font-size:11.5px;font-weight:800;color:var(--text);cursor:pointer;text-align:center;
+}
+.preset-btn:hover{border-color:var(--green)}
+
+/* Token Row */
+.token-row{
+  background:var(--card);border:1px solid var(--border);border-radius:14px;padding:11px 12px;
+  display:flex;align-items:center;gap:11px;cursor:pointer;margin-bottom:8px;
+}
+.token-row:hover{background:var(--card-hover)}
+.avatar{
+  width:44px;height:44px;border-radius:12px;background:var(--inner);border:1px solid var(--border);
+  display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;color:var(--green);
+  overflow:hidden;flex-shrink:0;
+}
+.avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.token-meta{flex:1;min-width:0}
+.token-top{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.token-name{font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.token-sub{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:3px;font-size:11.5px;color:var(--muted)}
+
+/* Stat Box */
+.stat-box{background:var(--inner);border:1px solid var(--border);border-radius:11px;padding:9px 10px}
+.stat-lbl{font-size:10.5px;color:var(--muted);font-weight:700}
+.stat-val{font-size:13.5px;font-weight:900;margin-top:2px}
+
+/* Image Upload Zone */
+.upload-row{display:flex;gap:10px;align-items:center;margin-bottom:6px}
+.preview-thumb{
+  width:58px;height:58px;border-radius:12px;border:1px solid var(--border);background:var(--inner);
+  overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:11px;font-weight:700;
+}
+.preview-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.upload-status{font-size:11.5px;font-weight:700;margin-top:4px;line-height:1.35}
+.upload-status.ok{color:var(--green)}
+.upload-status.wait{color:var(--blue)}
+.upload-status.err{color:var(--red)}
+
+/* Chart */
+#detailChart{width:100%;height:230px;border-radius:12px;overflow:hidden;background:var(--inner);border:1px solid var(--border)}
+
+/* Bottom Nav */
+.bottom-nav{
+  position:fixed;bottom:0;left:0;right:0;z-index:60;
+  background:rgba(14,19,30,.96);backdrop-filter:blur(14px);
+  border-top:1px solid var(--border);
+  display:grid;grid-template-columns:repeat(5,1fr);
+  padding:6px 4px calc(6px + env(safe-area-inset-bottom));
+}
+.nav-item{
+  background:none;border:none;color:var(--muted);display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:2px;font-size:10.5px;font-weight:700;
+  min-height:48px;cursor:pointer;border-radius:10px;
+}
+.nav-item.active{color:var(--green)}
+.nav-item .ico{font-size:18px;line-height:1.1}
+
+/* Modal / Toast */
+.modal-backdrop{
+  position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:90;display:none;
+  align-items:flex-end;justify-content:center;padding:12px;
+}
+.modal-backdrop.open{display:flex}
+.modal-sheet{
+  width:100%;max-width:540px;background:var(--card);border:1px solid var(--border);
+  border-radius:18px;padding:16px;
+}
+.toast{
+  position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:100;
+  background:var(--surface);border:1px solid var(--green);color:var(--text);
+  padding:9px 14px;border-radius:12px;font-size:12.5px;font-weight:700;
+  box-shadow:0 10px 28px rgba(0,0,0,.45);display:none;max-width:92vw;text-align:center;
+}
+.toast.show{display:block}
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="brand" onclick="switchTab('home')">
+    <div class="brand-logo"><img src="/logo.svg" alt="BTC" /></div>
+    <div>
+      <div class="brand-title">BTC <span class="pill pill-green">0% TAX</span></div>
+      <div class="brand-sub">Baby Tasting Trading Coin • TON</div>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;">
+    <div id="tonConnectMount"></div>
+    <div class="wallet-chip" onclick="switchTab('profile')">
+      <span class="val" id="hdrTonVal">0.00 TON</span>
+      <span class="sub off" id="hdrWalletStatus">Connect Wallet</span>
+    </div>
+  </div>
+</header>
+
+<div id="toastBox" class="toast"></div>
+
+<main class="container">
+  <!-- HOME -->
+  <section id="sec-home" class="section active">
+    <div class="card" style="background:radial-gradient(circle at top left,rgba(0,230,118,.12),var(--card) 68%)">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
+        <div style="font-size:15.5px;font-weight:900">⚡ Instant TON Mini App</div>
+        <span class="pill pill-blue" id="homeUserBadge">Telegram Mini App</span>
+      </div>
+      <div style="font-size:12px;color:var(--muted);line-height:1.45;margin-bottom:10px">
+        1-Click Buy & Sell with <strong style="color:var(--green)">0% Extra Tax</strong>, Market & Limit Orders, Mintable Token Launches, and Auto HTTPS Image URLs.
+      </div>
+      <div class="grid-3">
+        <div class="stat-box"><div class="stat-lbl">TON Price</div><div class="stat-val" id="homeTonPrice">$--</div></div>
+        <div class="stat-box"><div class="stat-lbl">Launched</div><div class="stat-val" id="homeLaunchedCount">0</div></div>
+        <div class="stat-box"><div class="stat-lbl">Open Limits</div><div class="stat-val" id="homeLimitCount">0</div></div>
+      </div>
+      <div class="grid-2" style="margin-top:10px">
+        <button class="btn btn-green" onclick="switchTab('trade')">⚡ 1-Click Trade</button>
+        <button class="btn btn-blue" onclick="switchTab('launch')">🚀 Launch Coin</button>
+      </div>
+    </div>
+
+    <div id="kothBox"></div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0">
+      <div style="font-size:14px;font-weight:900">🔥 Top Movers</div>
+      <button class="btn-ghost" onclick="switchTab('markets')">All Markets →</button>
+    </div>
+    <div id="homeTopList"></div>
+  </section>
+
+  <!-- MARKETS -->
+  <section id="sec-markets" class="section">
+    <div style="display:flex;gap:8px;margin-bottom:10px">
+      <input id="marketSearch" class="input" type="search" placeholder="Search coin name, symbol or EQ address..." oninput="renderMarkets()" />
+      <button class="btn-ghost" onclick="refreshAllMarkets(true)">↻</button>
+    </div>
+    <div class="tabs-row" id="marketCatTabs">
+      <button class="tab-chip active" data-cat="trending" onclick="setMarketCat('trending')">🔥 Trending</button>
+      <button class="tab-chip" data-cat="new" onclick="setMarketCat('new')">🆕 New</button>
+      <button class="tab-chip" data-cat="gainers" onclick="setMarketCat('gainers')">📈 Gainers</button>
+      <button class="tab-chip" data-cat="volume" onclick="setMarketCat('volume')">💧 Volume</button>
+      <button class="tab-chip" data-cat="launched" onclick="setMarketCat('launched')">🚀 Launched</button>
+    </div>
+    <div id="marketList"></div>
+  </section>
+
+  <!-- TRADE (BETWEEN MARKETS AND LAUNCH) -->
+  <section id="sec-trade" class="section">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+        <div>
+          <div style="font-size:15.5px;font-weight:900">⚡ Instant 1-Click Trading</div>
+          <div style="font-size:11px;color:var(--muted)">Market Price or Limit Order • 0% Extra Tax</div>
+        </div>
+        <span class="pill pill-green">0% FEE</span>
+      </div>
+      <input id="tradeCoinSearch" class="input" placeholder="Search coin to trade..." oninput="renderTradeCoinChips()" style="margin-bottom:8px" />
+      <div class="tabs-row" id="tradeCoinChips"></div>
+      <div id="tradeActiveCoinSummary"></div>
+    </div>
+
+    <div class="card" id="tradePanelCard"></div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <div style="font-size:13.5px;font-weight:900">🎯 Limit Orders</div>
+        <span class="pill pill-gold" id="limitOrdersCountPill">0 Active</span>
+      </div>
+      <div id="limitOrdersList"></div>
+    </div>
+  </section>
+
+  <!-- LAUNCH -->
+  <section id="sec-launch" class="section">
+    <div class="card" style="border-color:rgba(0,230,118,.3);display:flex;align-items:center;justify-content:space-between;gap:8px">
+      <span style="font-size:15.5px;font-weight:900">🚀 Launch TON Coin</span>
+      <div style="display:flex;gap:6px">
+        <span class="pill pill-gold">MINTABLE</span>
+        <span class="pill pill-green">0% TAX</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="grid-2" style="margin-bottom:10px">
+        <div>
+          <label class="field-label">Coin Name *</label>
+          <input id="lnName" class="input" maxlength="32" placeholder="e.g. Baby Ton" />
+        </div>
+        <div>
+          <label class="field-label">Symbol *</label>
+          <input id="lnSymbol" class="input" maxlength="10" placeholder="BTON" oninput="this.value=this.value.toUpperCase()" />
+        </div>
+      </div>
+
+      <div style="margin-bottom:10px">
+        <label class="field-label">Description *</label>
+        <textarea id="lnDesc" class="input" placeholder="Describe your TON coin..."></textarea>
+      </div>
+
+      <div style="margin-bottom:10px">
+        <label class="field-label">Coin Image *</label>
+        <div class="upload-row">
+          <div class="preview-thumb" id="lnPreviewBox">IMG</div>
+          <div style="flex:1;min-width:0">
+            <label class="btn-ghost" style="display:inline-flex;align-items:center;gap:6px;width:100%;justify-content:center;margin-bottom:6px;cursor:pointer">
+              <span id="lnPickLabel">📷 Pick Image</span>
+              <input id="lnFileInput" type="file" accept="image/*" style="display:none" onchange="handleLaunchFilePick(event)" />
+            </label>
+            <input id="lnImageUrl" class="input" type="url" placeholder="https://..." oninput="updateLaunchPreviewFromInput()" />
+          </div>
+        </div>
+        <div id="lnUploadStatus" class="upload-status"></div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:10px">
+        <div>
+          <label class="field-label">Initial Supply (Mint)</label>
+          <input id="lnSupply" class="input" type="number" value="1000000000" />
+        </div>
+        <div>
+          <label class="field-label">Decimals</label>
+          <input id="lnDecimals" class="input" type="number" value="9" min="0" max="18" />
+        </div>
+      </div>
+
+      <div style="margin-bottom:10px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <span class="field-label" style="margin:0">Social Links</span>
+          <button type="button" class="btn-ghost" onclick="addLaunchSocialLink()">+ Link</button>
+        </div>
+        <div class="grid-2" style="margin-bottom:8px">
+          <div>
+            <label class="field-label">Telegram</label>
+            <input id="lnTg" class="input" placeholder="https://t.me/..." />
+          </div>
+          <div>
+            <label class="field-label">X</label>
+            <input id="lnX" class="input" placeholder="https://x.com/..." />
+          </div>
+        </div>
+        <div id="lnExtraLinksBox" style="display:flex;flex-direction:column;gap:6px"></div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:10px">
+        <div>
+          <label class="field-label">Token Address</label>
+          <input id="lnAddr" class="input mono" placeholder="EQ..." />
+        </div>
+        <div>
+          <label class="field-label">Initial Liquidity (TON)</label>
+          <input id="lnLiq" class="input" type="number" step="0.1" value="0" />
+        </div>
+      </div>
+
+      <button id="lnSubmitBtn" class="btn btn-green" onclick="submitLaunchCoin()">🚀 Launch Coin • 0.30 TON</button>
+    </div>
+  </section>
+
+  <!-- PROFILE -->
+  <section id="sec-profile" class="section">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px">
+        <div>
+          <div style="font-size:15px;font-weight:900" id="profName">Telegram Trader</div>
+          <div style="font-size:11.5px;color:var(--muted)" class="mono" id="profHandle">@trader</div>
+        </div>
+        <span class="pill pill-red" id="profConnPill">NOT CONNECTED</span>
+      </div>
+      <div class="grid-2" style="margin-bottom:10px">
+        <div class="stat-box"><div class="stat-lbl">TON Balance</div><div class="stat-val" id="profTonBal">0.00 TON</div></div>
+        <div class="stat-box"><div class="stat-lbl">USD Value</div><div class="stat-val" id="profUsdVal">$0.00</div></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-blue" style="flex:1" onclick="openTonConnect()">💎 Connect TON Wallet</button>
+        <button class="btn-ghost" onclick="refreshWalletOnChain()">↻ Sync</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <div style="font-size:13.5px;font-weight:900">📦 My Holdings & Launched Coins</div>
+        <span class="pill pill-blue" id="profStockCount">0</span>
+      </div>
+      <div id="profStockList"></div>
+    </div>
+
+    <div class="card">
+      <div style="font-size:13.5px;font-weight:900;margin-bottom:6px">🎁 Referral Link</div>
+      <div style="display:flex;gap:8px">
+        <input id="refLinkInput" class="input mono" readonly />
+        <button class="btn-ghost" onclick="copyReferralLink()">Copy</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- COIN DETAIL -->
+  <section id="sec-detail" class="section">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <button class="btn-ghost" onclick="backFromDetail()">← Back</button>
+      <div style="display:flex;gap:6px">
+        <button class="btn-ghost" onclick="shareSelectedCoin()">Share</button>
+        <button class="btn-ghost" onclick="refreshSelectedDetail()">↻</button>
+      </div>
+    </div>
+    <div id="detailHeaderCard"></div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <div class="tabs-row" style="margin:0">
+          <button class="tab-chip active" onclick="setDetailTf('minute',1,this)">1m</button>
+          <button class="tab-chip" onclick="setDetailTf('minute',5,this)">5m</button>
+          <button class="tab-chip" onclick="setDetailTf('minute',15,this)">15m</button>
+          <button class="tab-chip" onclick="setDetailTf('hour',1,this)">1h</button>
+          <button class="tab-chip" onclick="setDetailTf('day',1,this)">1d</button>
+        </div>
+        <span class="pill pill-green">0% TAX</span>
+      </div>
+      <div id="detailChart"></div>
+    </div>
+
+    <div id="detailAdminBox"></div>
+    <div class="card" id="detailTradeBox"></div>
+    <div class="card" id="detailTradesBox"></div>
+  </section>
+</main>
+
+<nav class="bottom-nav">
+  <button class="nav-item active" data-tab="home" onclick="switchTab('home')"><span class="ico">🏠</span><span>Home</span></button>
+  <button class="nav-item" data-tab="markets" onclick="switchTab('markets')"><span class="ico">📊</span><span>Markets</span></button>
+  <button class="nav-item" data-tab="trade" onclick="switchTab('trade')"><span class="ico">⚡</span><span>Trade</span></button>
+  <button class="nav-item" data-tab="launch" onclick="switchTab('launch')"><span class="ico">🚀</span><span>Launch</span></button>
+  <button class="nav-item" data-tab="profile" onclick="switchTab('profile')"><span class="ico">👤</span><span>Profile</span></button>
+</nav>
+
+<!-- Mint More Modal -->
+<div id="mintModal" class="modal-backdrop" onclick="if(event.target===this)closeMintModal()">
+  <div class="modal-sheet">
+    <div style="font-size:15.5px;font-weight:900;margin-bottom:6px" id="mintModalTitle">🪙 Mint More Coins</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:10px">Add tokens to this coin's circulating supply (only available before Revoke Mint).</div>
+    <label class="field-label">Additional Supply Amount</label>
+    <input id="mintMoreAmt" class="input" type="number" value="1000000" />
+    <div class="grid-4" style="margin:8px 0 12px">
+      <button class="preset-btn" onclick="document.getElementById('mintMoreAmt').value='100000'">+100K</button>
+      <button class="preset-btn" onclick="document.getElementById('mintMoreAmt').value='1000000'">+1M</button>
+      <button class="preset-btn" onclick="document.getElementById('mintMoreAmt').value='10000000'">+10M</button>
+      <button class="preset-btn" onclick="document.getElementById('mintMoreAmt').value='100000000'">+100M</button>
+    </div>
+    <div class="grid-2">
+      <button class="btn btn-ghost" style="width:100%;min-height:46px" onclick="closeMintModal()">Cancel</button>
+      <button class="btn btn-gold" onclick="confirmMintMore()">🪙 Mint Coins</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const CONFIG = {
+  APP_NAME: "Baby Tasting Trading Coin",
+  BOT_USERNAME: "BabyTastingTradingCoinBot",
+  CHANNEL_LINK: "https://t.me/BabyTastingTradingCoin",
+  FEE_WALLET: "UQA_K6VSclA8Ju8UVlLmwnzhMCmu-esCtpUnmPsmG0Ts6GJM",
+  SWAP_FEE_BPS: 0,
+  LAUNCH_FEE_TON: 0.30,
+  FIREBASE_RTDB: "https://babytastingtradingcoinbot-default-rtdb.firebaseio.com"
+};
+
+const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+if (tg) {
+  try { tg.ready(); tg.expand(); } catch {}
+}
+
+const state = {
+  tab: "home",
+  prevTab: "markets",
+  marketCat: "trending",
+  tonUsd: 0,
+  wallet: { connected: false, address: "", tonBalance: 0, jettons: [] },
+  tgUser: (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) ? tg.initDataUnsafe.user : { id: "", first_name: "Telegram Trader", username: "trader" },
+  pools: [],
+  launchedCoins: JSON.parse(localStorage.getItem("btc_launched_v3") || "[]"),
+  limitOrders: JSON.parse(localStorage.getItem("btc_limits_v3") || "[]"),
+  selectedCoin: null,
+  tradeCoinAddr: "",
+  tradeMode: "buy",
+  orderType: "market",
+  tradeAmount: "1",
+  limitPrice: "",
+  chartTf: { tf: "minute", agg: 1 },
+  chartInstance: null,
+  revokingMint: false,
+  uploadingImage: false
+};
+
+function showToast(msg) {
+  const el = document.getElementById("toastBox");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(window.__toastTmr);
+  window.__toastTmr = setTimeout(() => el.classList.remove("show"), 3200);
+}
+
+function fmtUsd(v) {
+  const n = Number(v || 0);
+  if (!n) return "$0.00";
+  if (n >= 1e6) return `$${(n / 1e6).toFixed(2)}M`;
+  if (n >= 1e3) return `$${(n / 1e3).toFixed(1)}K`;
+  if (n >= 1) return `$${n.toFixed(2)}`;
+  if (n >= 0.001) return `$${n.toFixed(4)}`;
+  return `$${n.toFixed(7)}`;
+}
+
+function fmtUnits(v) {
+  const n = Number(v || 0);
+  if (n >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
+  if (n >= 1e6) return `${(n / 1e6).toFixed(2)}M`;
+  if (n >= 1e3) return `${(n / 1e3).toFixed(1)}K`;
+  return n.toLocaleString(undefined, { maximumFractionDigits: 2 });
+}
+
+function shortAddr(a) {
+  if (!a) return "--";
+  return a.length <= 12 ? a : `${a.slice(0, 5)}...${a.slice(-4)}`;
+}
+
+function safeDbKey(str) {
+  return String(str || "").replace(/[.#$\[\]/]/g, "_");
+}
+
+function isValidHttps(u) {
+  return /^https:\/\//i.test(String(u || "").trim());
+}
+
+function mergeCoin(existing, incoming) {
+  const locked = Boolean((existing && (existing.mintRevoked || existing.fixedSupply)) || (incoming && (incoming.mintRevoked || incoming.fixedSupply)));
+  return {
+    ...(existing || {}),
+    ...(incoming || {}),
+    image: isValidHttps(incoming?.image) ? incoming.image : (existing?.image || incoming?.image || ""),
+    mintRevoked: locked,
+    fixedSupply: locked,
+    mintable: locked ? false : (incoming?.mintable ?? existing?.mintable ?? true)
+  };
+}
+
+function saveLaunchedLocal() {
+  localStorage.setItem("btc_launched_v3", JSON.stringify(state.launchedCoins));
+}
+function saveLimitsLocal() {
+  localStorage.setItem("btc_limits_v3", JSON.stringify(state.limitOrders));
+}
+
+function avatarHtml(coin) {
+  const img = coin.image || "";
+  if (isValidHttps(img) || /^data:image\//i.test(img)) {
+    return `<div class="avatar"><img src="${img}" alt="${coin.symbol || "COIN"}" onerror="this.remove()"></div>`;
+  }
+  return `<div class="avatar">${(coin.symbol || "?").slice(0, 3)}</div>`;
+}
+
+// Navigation
+function switchTab(tab) {
+  if (tab !== "detail") state.prevTab = state.tab !== "detail" ? state.tab : state.prevTab;
+  state.tab = tab;
+  document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
+  const target = document.getElementById(`sec-${tab}`);
+  if (target) target.classList.add("active");
+  document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+
+  if (tab === "home") renderHome();
+  if (tab === "markets") renderMarkets();
+  if (tab === "trade") renderTradeTab();
+  if (tab === "profile") renderProfile();
+}
+
+function backFromDetail() {
+  switchTab(state.prevTab || "markets");
+}
+
+// TonConnect UI
+let tonConnectUI = null;
+function initTonConnect() {
+  if (!window.TON_CONNECT_UI) return;
+  try {
+    tonConnectUI = new window.TON_CONNECT_UI.TonConnectUI({
+      manifestUrl: `${window.location.origin}/tonconnect-manifest.json`
+    });
+    tonConnectUI.onStatusChange(async (walletInfo) => {
+      if (walletInfo && walletInfo.account && walletInfo.account.address) {
+        state.wallet.connected = true;
+        state.wallet.address = walletInfo.account.address;
+        await refreshWalletOnChain();
+      } else {
+        state.wallet = { connected: false, address: "", tonBalance: 0, jettons: [] };
+        updateHeaderWallet();
+      }
+      renderProfile();
+      renderTradeTab();
+      if (state.tab === "detail") renderDetail();
+    });
+  } catch (e) { console.warn("TonConnect init skipped:", e); }
+}
+
+async function openTonConnect() {
+  if (tonConnectUI) {
+    try { await tonConnectUI.openModal(); return; } catch {}
+  }
+  const addr = prompt("Paste your TON Wallet address (UQ... / EQ...):");
+  if (addr && addr.trim().length > 20) {
+    state.wallet.connected = true;
+    state.wallet.address = addr.trim();
+    await refreshWalletOnChain();
+    showToast("Wallet connected");
+  }
+}
+
+async function refreshWalletOnChain() {
+  if (!state.wallet.address) return;
+  try {
+    const acc = await fetch(`https://tonapi.io/v2/accounts/${encodeURIComponent(state.wallet.address)}`).then(r => r.json());
+    state.wallet.tonBalance = Number(acc.balance || 0) / 1e9;
+    const jets = await fetch(`https://tonapi.io/v2/accounts/${encodeURIComponent(state.wallet.address)}/jettons`).then(r => r.json());
+    state.wallet.jettons = (jets.balances || []).map(b => ({
+      tokenAddress: b.jetton?.address || "",
+      name: b.jetton?.name || "Token",
+      symbol: (b.jetton?.symbol || "TOK").toUpperCase(),
+      image: b.jetton?.image || "",
+      decimals: Number(b.jetton?.decimals ?? 9),
+      balanceHuman: Number(b.balance || 0) / Math.pow(10, Number(b.jetton?.decimals ?? 9))
+    }));
+  } catch {}
+  updateHeaderWallet();
+  renderProfile();
+}
+
+function updateHeaderWallet() {
+  document.getElementById("hdrTonVal").textContent = `${state.wallet.tonBalance.toFixed(2)} TON`;
+  const st = document.getElementById("hdrWalletStatus");
+  st.textContent = state.wallet.connected ? shortAddr(state.wallet.address) : "Connect Wallet";
+  st.classList.toggle("off", !state.wallet.connected);
+}
+
+// Markets & Live Feeds
+async function fetchTonUsd() {
+  try {
+    const r = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=the-open-network&vs_currencies=usd").then(x => x.json());
+    state.tonUsd = Number(r?.["the-open-network"]?.usd || 0);
+  } catch {}
+  if (!state.tonUsd) state.tonUsd = 3.2;
+  document.getElementById("homeTonPrice").textContent = `$${state.tonUsd.toFixed(2)}`;
+}
+
+async function refreshAllMarkets(manual = false) {
+  await fetchTonUsd();
+  const map = new Map();
+
+  // 1. Firebase launchedCoins
+  try {
+    const fb = await fetch(`${CONFIG.FIREBASE_RTDB}/launchedCoins.json`).then(r => r.json());
+    Object.values(fb || {}).forEach(c => {
+      if (!c || !c.tokenAddress) return;
+      const existing = state.launchedCoins.find(x => x.tokenAddress === c.tokenAddress);
+      const merged = mergeCoin(existing, c);
+      map.set(c.tokenAddress, merged);
+    });
+  } catch {}
+
+  state.launchedCoins.forEach(c => {
+    map.set(c.tokenAddress, mergeCoin(map.get(c.tokenAddress), c));
+  });
+
+  // 2. Live TON Trending pools from GeckoTerminal
+  try {
+    const gt = await fetch("https://api.geckoterminal.com/api/v2/networks/ton/trending_pools?include=base_token&page=1").then(r => r.json());
+    const tokensById = {};
+    (gt.included || []).forEach(inc => { tokensById[inc.id] = inc.attributes || {}; });
+    (gt.data || []).forEach(item => {
+      const a = item.attributes || {};
+      const baseId = item.relationships?.base_token?.data?.id || "";
+      const tok = tokensById[baseId] || {};
+      const addr = tok.address || baseId.replace("ton_", "");
+      if (!addr) return;
+      const coin = {
+        poolAddress: a.address || addr,
+        tokenAddress: addr,
+        name: tok.name || a.name?.split("/")[0]?.trim() || "TON Coin",
+        symbol: (tok.symbol || a.name?.split("/")[0]?.trim() || "TON").toUpperCase(),
+        image: tok.image_url || "",
+        dex: item.relationships?.dex?.data?.id?.toUpperCase() || "STONFI",
+        hasLiquidityPool: true,
+        priceUsd: Number(a.base_token_price_usd || 0),
+        fdvUsd: Number(a.fdv_usd || 0),
+        liqUsd: Number(a.reserve_in_usd || 0),
+        vol24h: Number(a.volume_usd?.h24 || 0),
+        change24h: Number(a.price_change_percentage?.h24 || 0),
+        createdAt: a.pool_created_at ? Date.parse(a.pool_created_at) : Date.now()
+      };
+      map.set(addr, mergeCoin(map.get(addr), coin));
+    });
+  } catch {}
+
+  state.pools = Array.from(map.values());
+  if (!state.tradeCoinAddr && state.pools.length) state.tradeCoinAddr = state.pools[0].tokenAddress;
+  checkTriggeredLimitOrders();
+  renderHome();
+  renderMarkets();
+  if (state.tab === "trade") renderTradeTab();
+  if (manual) showToast("Markets refreshed");
+}
+
+function checkTriggeredLimitOrders() {
+  let changed = false;
+  state.limitOrders.forEach(o => {
+    if (o.status !== "OPEN") return;
+    const coin = state.pools.find(p => p.tokenAddress === o.tokenAddress);
+    if (!coin || !coin.priceUsd) return;
+    if ((o.side === "buy" && coin.priceUsd <= o.targetPriceUsd) || (o.side === "sell" && coin.priceUsd >= o.targetPriceUsd)) {
+      o.status = "TRIGGERED";
+      changed = true;
+      showToast(`🎯 Limit Order ready: ${o.side.toUpperCase()} $${o.symbol} at ${fmtUsd(o.targetPriceUsd)}`);
+    }
+  });
+  if (changed) saveLimitsLocal();
+}
+
+function coinCardHtml(coin) {
+  const chg = Number(coin.change24h || 0);
+  const chgCls = chg >= 0 ? "pill-green" : "pill-red";
+  const badge = coin.mintRevoked ? `<span class="pill pill-gold">🔒 FIXED</span>` : (coin.createdAt ? `<span class="pill pill-blue">${coin.dex || "STONFI"}</span>` : "");
+  return `
+    <div class="token-row" onclick="openCoinDetail('${coin.tokenAddress}')">
+      ${avatarHtml(coin)}
+      <div class="token-meta">
+        <div class="token-top">
+          <div class="token-name">${coin.name} <span style="color:var(--muted);font-size:12px">$${coin.symbol}</span> ${badge}</div>
+          <div class="mono" style="font-weight:900;font-size:13px">${coin.priceUsd > 0 ? fmtUsd(coin.priceUsd) : "New"}</div>
+        </div>
+        <div class="token-sub">
+          <span>Vol ${fmtUsd(coin.vol24h)} • Liq ${fmtUsd(coin.liqUsd)}</span>
+          <span class="pill ${chgCls}">${chg >= 0 ? "+" : ""}${chg.toFixed(1)}%</span>
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderHome() {
+  const userName = state.tgUser.first_name || "Trader";
+  document.getElementById("homeUserBadge").textContent = `@${state.tgUser.username || userName}`;
+  document.getElementById("homeLaunchedCount").textContent = String(state.pools.filter(p => p.createdAt).length);
+  document.getElementById("homeLimitCount").textContent = String(state.limitOrders.filter(o => o.status === "OPEN").length);
+
+  const koth = [...state.pools].sort((a, b) => (b.vol24h || 0) - (a.vol24h || 0))[0];
+  document.getElementById("kothBox").innerHTML = koth ? `
+    <div class="koth-card" onclick="openCoinDetail('${koth.tokenAddress}')">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <span class="pill pill-gold">👑 KING OF THE HILL</span>
+        <span class="pill pill-green">${fmtUsd(koth.vol24h)} 24h Vol</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px">
+        ${avatarHtml(koth)}
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:900;font-size:15px">${koth.name} ($${koth.symbol})</div>
+          <div style="font-size:12px;color:var(--muted)">Price ${fmtUsd(koth.priceUsd)} • MCap ${fmtUsd(koth.fdvUsd)}</div>
+        </div>
+        <button class="btn-ghost" onclick="event.stopPropagation();openTradeForCoin('${koth.tokenAddress}')">Trade</button>
+      </div>
+    </div>` : "";
+
+  const movers = [...state.pools].slice(0, 6);
+  document.getElementById("homeTopList").innerHTML = movers.map(coinCardHtml).join("") || `<div class="card" style="color:var(--muted);text-align:center">Loading TON markets...</div>`;
+}
+
+function setMarketCat(cat) {
+  state.marketCat = cat;
+  document.querySelectorAll("#marketCatTabs .tab-chip").forEach(b => b.classList.toggle("active", b.dataset.cat === cat));
+  renderMarkets();
+}
+
+function renderMarkets() {
+  const q = (document.getElementById("marketSearch")?.value || "").trim().toLowerCase();
+  let list = [...state.pools];
+  if (q) {
+    list = list.filter(c => (c.name || "").toLowerCase().includes(q) || (c.symbol || "").toLowerCase().includes(q) || (c.tokenAddress || "").toLowerCase().includes(q));
+  }
+  if (state.marketCat === "new") list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  else if (state.marketCat === "gainers") list.sort((a, b) => (b.change24h || 0) - (a.change24h || 0));
+  else if (state.marketCat === "volume") list.sort((a, b) => (b.vol24h || 0) - (a.vol24h || 0));
+  else if (state.marketCat === "launched") list = list.filter(c => state.launchedCoins.some(l => l.tokenAddress === c.tokenAddress) || String(c.tokenAddress).startsWith("BTC_"));
+
+  document.getElementById("marketList").innerHTML = list.slice(0, 40).map(coinCardHtml).join("") || `<div class="card" style="color:var(--muted);text-align:center">No matching coins</div>`;
+}
+
+// Trade Tab (Between Markets & Launch)
+function openTradeForCoin(addr) {
+  state.tradeCoinAddr = addr;
+  switchTab("trade");
+}
+
+function renderTradeCoinChips() {
+  const q = (document.getElementById("tradeCoinSearch")?.value || "").trim().toLowerCase();
+  const list = state.pools.filter(c => !q || (c.name || "").toLowerCase().includes(q) || (c.symbol || "").toLowerCase().includes(q)).slice(0, 14);
+  document.getElementById("tradeCoinChips").innerHTML = list.map(c => `
+    <button class="tab-chip ${c.tokenAddress === state.tradeCoinAddr ? "active" : ""}" onclick="state.tradeCoinAddr='${c.tokenAddress}';state.limitPrice='';renderTradeTab()">$${c.symbol}</button>
+  `).join("");
+}
+
+function renderTradeTab() {
+  renderTradeCoinChips();
+  const coin = state.pools.find(c => c.tokenAddress === state.tradeCoinAddr) || state.pools[0];
+  if (!coin) {
+    document.getElementById("tradeActiveCoinSummary").innerHTML = `<div style="color:var(--muted);font-size:12px">Loading TON tokens...</div>`;
+    document.getElementById("tradePanelCard").innerHTML = "";
+    return;
+  }
+  state.tradeCoinAddr = coin.tokenAddress;
+  document.getElementById("tradeActiveCoinSummary").innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:6px;border-top:1px solid var(--border)">
+      <div style="display:flex;align-items:center;gap:9px;min-width:0;cursor:pointer" onclick="openCoinDetail('${coin.tokenAddress}')">
+        ${avatarHtml(coin)}
+        <div style="min-width:0">
+          <div style="font-weight:900;font-size:14px">${coin.name} ($${coin.symbol})</div>
+          <div style="font-size:11.5px;color:var(--muted)">Price ${fmtUsd(coin.priceUsd)} • Liq ${fmtUsd(coin.liqUsd)}</div>
+        </div>
+      </div>
+      <button class="btn-ghost" onclick="openCoinDetail('${coin.tokenAddress}')">Chart →</button>
+    </div>`;
+
+  document.getElementById("tradePanelCard").innerHTML = buildTradeBoxHtml(coin, "trade");
+  renderLimitOrders();
+}
+
+function buildTradeBoxHtml(coin, prefix) {
+  const isBuy = state.tradeMode === "buy";
+  const isLimit = state.orderType === "limit";
+  const held = getHeldBalance(coin.tokenAddress);
+  const amtNum = Number(state.tradeAmount || 0);
+  const priceUsed = (isLimit && Number(state.limitPrice) > 0) ? Number(state.limitPrice) : (coin.priceUsd || 0.0001);
+  const estOut = isBuy
+    ? (priceUsed > 0 ? (amtNum * (state.tonUsd || 3.2)) / priceUsed : 0)
+    : (state.tonUsd > 0 ? (amtNum * priceUsed) / state.tonUsd : 0);
+
+  const presets = isBuy
+    ? [0.1, 0.5, 1, 5].map(v => `<button class="preset-btn" onclick="setQuickTradeAmount('${v}')">${v} TON</button>`).join("")
+    : [25, 50, 75, 100].map(p => `<button class="preset-btn" onclick="setQuickSellPct(${p})">${p}%</button>`).join("");
+
+  const limitOffsets = [-10, -5, 0, 5, 10, 25].map(p =>
+    `<button class="preset-btn" onclick="setLimitOffsetPct(${p})">${p === 0 ? "Spot" : (p > 0 ? `+${p}%` : `${p}%`)}</button>`
+  ).join("");
+
+  return `
+    <div class="seg-box">
+      <button class="seg-btn buy ${isBuy ? "active" : ""}" onclick="state.tradeMode='buy';refreshTradeViews()">1-Click Buy</button>
+      <button class="seg-btn sell ${!isBuy ? "active" : ""}" onclick="state.tradeMode='sell';refreshTradeViews()">1-Click Sell</button>
+    </div>
+    <div class="seg-box">
+      <button class="seg-btn market ${!isLimit ? "active" : ""}" onclick="state.orderType='market';refreshTradeViews()">⚡ Market Price</button>
+      <button class="seg-btn limit ${isLimit ? "active" : ""}" onclick="state.orderType='limit';initLimitPrice();refreshTradeViews()">🎯 Limit Price</button>
+    </div>
+    <div style="margin-bottom:8px">
+      <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-bottom:5px">
+        <span>Amount (${isBuy ? "TON" : coin.symbol})</span>
+        <span>${isBuy ? `Bal: ${state.wallet.tonBalance.toFixed(2)} TON` : `Held: ${fmtUnits(held)} ${coin.symbol}`}</span>
+      </div>
+      <input id="${prefix}AmtInput" class="input mono" type="number" step="any" value="${state.tradeAmount}" oninput="state.tradeAmount=this.value;updateEstOnly('${coin.tokenAddress}','${prefix}')" />
+      <div class="grid-4" style="margin-top:6px">${presets}</div>
+    </div>
+    ${isLimit ? `
+      <div style="margin-bottom:10px">
+        <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-bottom:5px">
+          <span>Target Limit Price (USD)</span>
+          <span>Live: ${fmtUsd(coin.priceUsd)}</span>
+        </div>
+        <input id="${prefix}LimitInput" class="input mono" type="number" step="any" value="${state.limitPrice}" placeholder="${coin.priceUsd || 0.0001}" oninput="state.limitPrice=this.value;updateEstOnly('${coin.tokenAddress}','${prefix}')" />
+        <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-top:6px">${limitOffsets}</div>
+      </div>` : ""}
+    <div class="stat-box" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center">
+      <span style="font-size:12px;color:var(--muted)">Est. Receive (0% Extra Tax)</span>
+      <strong class="mono" id="${prefix}EstOut" style="font-size:13px;color:var(--green)">${isBuy ? `${fmtUnits(estOut)} $${coin.symbol}` : `${estOut.toFixed(4)} TON`}</strong>
+    </div>
+    <button class="btn ${isLimit ? "btn-gold" : (isBuy ? "btn-green" : "btn-red")}" onclick="executeOneClickTrade('${coin.tokenAddress}')">
+      ${isLimit
+        ? `🎯 Place Limit ${isBuy ? "Buy" : "Sell"} Order`
+        : (isBuy ? `⚡ 1-Click Buy $${coin.symbol} (0% Tax)` : `⚡ 1-Click Sell $${coin.symbol} (0% Tax)`)}
+    </button>`;
+}
+
+function getHeldBalance(tokenAddr) {
+  const j = state.wallet.jettons.find(x => x.tokenAddress === tokenAddr);
+  return j ? Number(j.balanceHuman || 0) : 0;
+}
+
+function setQuickTradeAmount(val) {
+  state.tradeAmount = String(val);
+  refreshTradeViews();
+}
+
+function setQuickSellPct(pct) {
+  const coin = state.tab === "detail" ? state.selectedCoin : state.pools.find(c => c.tokenAddress === state.tradeCoinAddr);
+  if (!coin) return;
+  const held = getHeldBalance(coin.tokenAddress);
+  state.tradeAmount = held > 0 ? String((held * pct / 100).toFixed(4)) : String(pct);
+  refreshTradeViews();
+}
+
+function initLimitPrice() {
+  const coin = state.tab === "detail" ? state.selectedCoin : state.pools.find(c => c.tokenAddress === state.tradeCoinAddr);
+  if (coin && !state.limitPrice) state.limitPrice = coin.priceUsd > 0 ? String(coin.priceUsd) : "0.0001";
+}
+
+function setLimitOffsetPct(pct) {
+  const coin = state.tab === "detail" ? state.selectedCoin : state.pools.find(c => c.tokenAddress === state.tradeCoinAddr);
+  if (!coin) return;
+  const base = coin.priceUsd > 0 ? coin.priceUsd : 0.0001;
+  state.limitPrice = (base * (1 + pct / 100)).toPrecision(5);
+  refreshTradeViews();
+}
+
+function updateEstOnly(addr, prefix) {
+  const coin = state.pools.find(p => p.tokenAddress === addr) || state.selectedCoin;
+  if (!coin) return;
+  const isBuy = state.tradeMode === "buy";
+  const isLimit = state.orderType === "limit";
+  const amtNum = Number(state.tradeAmount || 0);
+  const priceUsed = (isLimit && Number(state.limitPrice) > 0) ? Number(state.limitPrice) : (coin.priceUsd || 0.0001);
+  const estOut = isBuy
+    ? (priceUsed > 0 ? (amtNum * (state.tonUsd || 3.2)) / priceUsed : 0)
+    : (state.tonUsd > 0 ? (amtNum * priceUsed) / state.tonUsd : 0);
+  const el = document.getElementById(`${prefix}EstOut`);
+  if (el) el.textContent = isBuy ? `${fmtUnits(estOut)} $${coin.symbol}` : `${estOut.toFixed(4)} TON`;
+}
+
+function refreshTradeViews() {
+  if (state.tab === "trade") renderTradeTab();
+  if (state.tab === "detail") renderDetail();
+}
+
+async function executeOneClickTrade(addr) {
+  const coin = state.pools.find(p => p.tokenAddress === addr) || state.selectedCoin;
+  if (!coin) return;
+  const amt = Number(state.tradeAmount || 0);
+  if (!(amt > 0)) { showToast("Enter valid amount"); return; }
+
+  if (state.orderType === "limit") {
+    const tp = Number(state.limitPrice || 0);
+    if (!(tp > 0)) { showToast("Enter valid Limit Price"); return; }
+    const order = {
+      id: "ord_" + Date.now().toString(36),
+      tokenAddress: coin.tokenAddress,
+      symbol: coin.symbol,
+      side: state.tradeMode,
+      amount: amt,
+      targetPriceUsd: tp,
+      status: "OPEN",
+      createdAt: Date.now()
+    };
+    state.limitOrders.unshift(order);
+    saveLimitsLocal();
+    showToast(`🎯 Limit ${order.side.toUpperCase()} placed @ ${fmtUsd(tp)} (0% tax)`);
+    renderLimitOrders();
+    renderHome();
+    return;
+  }
+
+  if (!state.wallet.connected) {
+    showToast("Connect TON Wallet first");
+    openTonConnect();
+    return;
+  }
+
+  const swapUrl = state.tradeMode === "buy"
+    ? `https://app.ston.fi/swap?ft=TON&tt=${encodeURIComponent(coin.tokenAddress)}&fa=${amt}`
+    : `https://app.ston.fi/swap?ft=${encodeURIComponent(coin.tokenAddress)}&tt=TON&fa=${amt}`;
+
+  if (tonConnectUI) {
+    try {
+      await tonConnectUI.sendTransaction({
+        validUntil: Math.floor(Date.now() / 1000) + 300,
+        messages: [{
+          address: coin.poolAddress || coin.tokenAddress,
+          amount: String(Math.round((state.tradeMode === "buy" ? amt : 0.15) * 1e9))
+        }]
+      });
+      showToast(`⚡ ${state.tradeMode.toUpperCase()} $${coin.symbol} executed (0% Tax)!`);
+      return;
+    } catch (e) {
+      if (String(e?.message || "").toLowerCase().includes("reject")) {
+        showToast("Transaction cancelled");
+        return;
+      }
+    }
+  }
+  window.open(swapUrl, "_blank");
+}
+
+function renderLimitOrders() {
+  const el = document.getElementById("limitOrdersList");
+  if (!el) return;
+  const openCount = state.limitOrders.filter(o => o.status === "OPEN").length;
+  const pill = document.getElementById("limitOrdersCountPill");
+  if (pill) pill.textContent = `${openCount} Active`;
+  if (!state.limitOrders.length) {
+    el.innerHTML = `<div style="font-size:12px;color:var(--muted)">No limit orders yet. Switch to 🎯 Limit Price above to set target Buy/Sell orders.</div>`;
+    return;
+  }
+  el.innerHTML = state.limitOrders.slice(0, 15).map(o => `
+    <div class="stat-box" style="margin-bottom:7px;display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <div>
+        <div style="font-weight:800;font-size:12.5px">
+          <span class="pill ${o.side === "buy" ? "pill-green" : "pill-red"}">${o.side.toUpperCase()}</span>
+          $${o.symbol} • ${o.amount} ${o.side === "buy" ? "TON" : o.symbol}
+        </div>
+        <div style="font-size:11px;color:var(--muted);margin-top:3px">Target: ${fmtUsd(o.targetPriceUsd)} • Status: <strong>${o.status}</strong></div>
+      </div>
+      <div style="display:flex;gap:5px">
+        ${o.status !== "FILLED" ? `<button class="btn-ghost" onclick="fillLimitOrder('${o.id}')">⚡ Fill</button>` : ""}
+        <button class="btn-ghost" onclick="cancelLimitOrder('${o.id}')">✕</button>
+      </div>
+    </div>`).join("");
+}
+
+function fillLimitOrder(id) {
+  const o = state.limitOrders.find(x => x.id === id);
+  if (!o) return;
+  state.tradeCoinAddr = o.tokenAddress;
+  state.tradeMode = o.side;
+  state.orderType = "market";
+  state.tradeAmount = String(o.amount);
+  o.status = "FILLED";
+  saveLimitsLocal();
+  executeOneClickTrade(o.tokenAddress);
+  renderLimitOrders();
+}
+
+function cancelLimitOrder(id) {
+  state.limitOrders = state.limitOrders.filter(x => x.id !== id);
+  saveLimitsLocal();
+  renderLimitOrders();
+  renderHome();
+}
+
+// Launch + Auto Image URL Generator
+async function handleLaunchFilePick(ev) {
+  const file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  const statusEl = document.getElementById("lnUploadStatus");
+  const pickLbl = document.getElementById("lnPickLabel");
+  state.uploadingImage = true;
+  pickLbl.textContent = "⏳ Generating Image URL...";
+  statusEl.className = "upload-status wait";
+  statusEl.textContent = "⏳ Compressing image & automatically generating public HTTPS URL...";
+
+  try {
+    const dataUrl = await compressImageToDataUrl(file);
+    document.getElementById("lnPreviewBox").innerHTML = `<img src="${dataUrl}" alt="Preview" />`;
+
+    const sym = (document.getElementById("lnSymbol").value || "coin").replace(/[^a-z0-9]/gi, "").toLowerCase() || "coin";
+    const resp = await fetch("/api/upload-image", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ imageBase64: dataUrl, filename: `${sym}.jpg` })
+    });
+    const json = await resp.json().catch(() => ({}));
+    if (resp.ok && json.ok && json.url) {
+      document.getElementById("lnImageUrl").value = json.url;
+      statusEl.className = "upload-status ok";
+      statusEl.textContent = "✅ Image URL auto-generated! It will appear on Home, Markets, Detail, Firebase & Telegram Channel.";
+      showToast("✅ Image URL auto-generated!");
+    } else {
+      statusEl.className = "upload-status err";
+      statusEl.textContent = `⚠️ ${json.error || "Auto URL upload failed"} — you can paste an https:// URL directly or configure GITHUB_TOKEN on Vercel.`;
+    }
+  } catch (err) {
+    statusEl.className = "upload-status err";
+    statusEl.textContent = `⚠️ ${err.message || "Could not process image"}`;
+  } finally {
+    state.uploadingImage = false;
+    pickLbl.textContent = "📷 Change Image (Auto Generate URL)";
+  }
+}
+
+function updateLaunchPreviewFromInput() {
+  const url = document.getElementById("lnImageUrl").value.trim();
+  const box = document.getElementById("lnPreviewBox");
+  if (isValidHttps(url)) box.innerHTML = `<img src="${url}" alt="Preview" onerror="this.remove()" />`;
+  else box.textContent = "IMG";
+}
+
+function compressImageToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("File read failed"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Invalid image"));
+      img.onload = () => {
+        const scale = Math.min(1, 512 / Math.max(img.width, img.height, 1));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL("image/jpeg", 0.85));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function addLaunchSocialLink() {
+  const box = document.getElementById("lnExtraLinksBox");
+  const row = document.createElement("div");
+  row.className = "ln-extra-row";
+  row.style.cssText = "display:flex;gap:6px;align-items:center";
+  row.innerHTML = `
+    <input class="input ln-extra-label" placeholder="Label" style="flex:0.35;min-width:0" maxlength="20" />
+    <input class="input ln-extra-url" type="url" placeholder="https://..." style="flex:0.65;min-width:0" />
+    <button type="button" class="btn-ghost" onclick="this.parentElement.remove()">✕</button>
+  `;
+  box.appendChild(row);
+}
+
+function normalizeSocialUrl(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  if (/^https:\/\//i.test(s)) return s;
+  if (/^http:\/\//i.test(s)) return "https://" + s.slice(7);
+  if (s.startsWith("@")) return "https://t.me/" + s.slice(1);
+  if (s.includes(".")) return "https://" + s;
+  return "";
+}
+
+function inferSocialLabel(url, custom) {
+  const c = String(custom || "").trim();
+  if (c) return c.slice(0, 20);
+  const low = url.toLowerCase();
+  if (low.includes("t.me/") || low.includes("telegram.")) return "Telegram";
+  if (low.includes("x.com/") || low.includes("twitter.com/")) return "X";
+  if (low.includes("discord.")) return "Discord";
+  if (low.includes("instagram.com")) return "Instagram";
+  if (low.includes("youtube.com") || low.includes("youtu.be")) return "YouTube";
+  if (low.includes("github.com")) return "GitHub";
+  return "Link";
+}
+
+function collectExtraSocialLinks() {
+  const rows = Array.from(document.querySelectorAll("#lnExtraLinksBox .ln-extra-row"));
+  const seen = new Set();
+  const list = [];
+  for (const r of rows) {
+    const lbl = r.querySelector(".ln-extra-label")?.value || "";
+    const url = normalizeSocialUrl(r.querySelector(".ln-extra-url")?.value || "");
+    if (!isValidHttps(url) || seen.has(url.toLowerCase())) continue;
+    seen.add(url.toLowerCase());
+    list.push({ label: inferSocialLabel(url, lbl), url });
+  }
+  return list;
+}
+
+async function submitLaunchCoin() {
+  if (state.uploadingImage) { showToast("Please wait while image URL is generating..."); return; }
+  const name = document.getElementById("lnName").value.trim();
+  const symbol = document.getElementById("lnSymbol").value.trim().toUpperCase();
+  const desc = document.getElementById("lnDesc").value.trim();
+  const imageUrl = document.getElementById("lnImageUrl").value.trim();
+  const supply = Math.max(1, Number(document.getElementById("lnSupply").value || 1000000000));
+  const decimals = Math.min(18, Math.max(0, Number(document.getElementById("lnDecimals").value || 9)));
+  const tgLink = normalizeSocialUrl(document.getElementById("lnTg").value.trim());
+  const xLink = normalizeSocialUrl(document.getElementById("lnX").value.trim());
+  const socialLinks = collectExtraSocialLinks();
+  const customAddr = document.getElementById("lnAddr").value.trim();
+  const liqTon = Math.max(0, Number(document.getElementById("lnLiq").value || 0));
+
+  if (!name || !symbol || !desc) { showToast("Fill Name, Symbol & Description"); return; }
+  if (!isValidHttps(imageUrl)) { showToast("Pick an image (wait for HTTPS URL) or paste an https:// URL"); return; }
+
+  const btn = document.getElementById("lnSubmitBtn");
+  btn.disabled = true;
+  btn.textContent = "⏳ Launching Coin...";
+
+  try {
+    if (tonConnectUI && state.wallet.connected) {
+      await tonConnectUI.sendTransaction({
+        validUntil: Math.floor(Date.now() / 1000) + 300,
+        messages: [{ address: CONFIG.FEE_WALLET, amount: String(Math.round(CONFIG.LAUNCH_FEE_TON * 1e9)) }]
+      }).catch(() => {});
+    }
+
+    const tokenAddress = customAddr || `BTC_${symbol}_${Date.now().toString(36)}`;
+    const coinLink = `https://t.me/${CONFIG.BOT_USERNAME}?startapp=coin_${encodeURIComponent(tokenAddress)}`;
+    const newCoin = {
+      poolAddress: tokenAddress,
+      tokenAddress,
+      name,
+      symbol,
+      description: desc,
+      image: imageUrl,
+      supply,
+      decimals,
+      initialLiquidityTon: liqTon,
+      telegramLink: tgLink,
+      xLink,
+      socialLinks,
+      coinLink,
+      dex: "STONFI",
+      hasLiquidityPool: liqTon > 0,
+      priceUsd: liqTon > 0 ? (liqTon * (state.tonUsd || 3.2)) / supply : 0,
+      vol24h: 0,
+      liqUsd: liqTon * (state.tonUsd || 3.2),
+      change24h: 0,
+      mintable: true,
+      fixedSupply: false,
+      mintRevoked: false,
+      ownerId: String(state.tgUser.id || state.wallet.address || "creator"),
+      ownerWallet: state.wallet.address || "",
+      adminAddress: state.wallet.address || "",
+      createdAt: Date.now()
+    };
+
+    state.launchedCoins.unshift(newCoin);
+    saveLaunchedLocal();
+    state.pools.unshift(newCoin);
+
+    await fetch(`${CONFIG.FIREBASE_RTDB}/launchedCoins/${safeDbKey(tokenAddress)}.json`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(newCoin)
+    }).catch(() => {});
+
+    const extraCaption = socialLinks.map(s => `\n🔗 ${s.label}: ${s.url}`).join("");
+    const extraButtons = [];
+    for (let i = 0; i < socialLinks.length; i += 2) {
+      extraButtons.push(socialLinks.slice(i, i + 2).map(s => ({ text: `🔗 ${s.label}`, url: s.url })));
+    }
+
+    await fetch("/api/tg-post", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        imageUrl,
+        caption: `🚀 <b>New Coin Launched on BTC!</b>\n\n🪙 <b>${name} ($${symbol})</b>\n📝 ${desc}\n📦 Supply: <b>${fmtUnits(supply)}</b>\n📄 CA: <code>${tokenAddress}</code>${extraCaption}\n\n🔗 ${coinLink}`,
+        replyMarkup: {
+          inline_keyboard: [
+            [{ text: `🟢 Buy / Sell $${symbol}`, url: coinLink }],
+            [{ text: "📢 Join Channel", url: CONFIG.CHANNEL_LINK }],
+            ...extraButtons
+          ]
+        }
+      })
+    }).catch(() => {});
+
+    showToast(`🚀 $${symbol} Launched with Auto Image URL!`);
+    openCoinDetail(tokenAddress);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "🚀 Launch Coin • 0.30 TON";
+  }
+}
+
+// Coin Detail + Mint More + One-Time Revoke Mint
+async function openCoinDetail(addr) {
+  const coin = state.pools.find(c => c.tokenAddress === addr) || state.launchedCoins.find(c => c.tokenAddress === addr);
+  if (!coin) return;
+  state.selectedCoin = coin;
+  state.limitPrice = "";
+  switchTab("detail");
+  renderDetail();
+  loadDetailChart(coin);
+}
+
+function refreshSelectedDetail() {
+  if (state.selectedCoin) {
+    renderDetail();
+    loadDetailChart(state.selectedCoin);
+  }
+}
+
+function isCreatorOrAdmin(coin) {
+  if (!coin) return false;
+  if (state.wallet.address && (coin.adminAddress === state.wallet.address || coin.ownerWallet === state.wallet.address)) return true;
+  if (state.tgUser.id && String(coin.ownerId) === String(state.tgUser.id)) return true;
+  return state.launchedCoins.some(l => l.tokenAddress === coin.tokenAddress);
+}
+
+function renderDetail() {
+  const coin = state.selectedCoin;
+  if (!coin) return;
+  const supplyBadge = coin.mintRevoked ? `<span class="pill pill-gold">🔒 FIXED SUPPLY (MINT REVOKED)</span>` : `<span class="pill pill-green">🪙 MINTABLE SUPPLY</span>`;
+  const allLinks = [
+    ...(isValidHttps(coin.telegramLink) ? [{ label: "Telegram", url: coin.telegramLink }] : []),
+    ...(isValidHttps(coin.xLink) ? [{ label: "X", url: coin.xLink }] : []),
+    ...((coin.socialLinks || []).filter(s => isValidHttps(s.url)))
+  ];
+  const linksHtml = allLinks.length
+    ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${allLinks.map(s => `<a class="btn-ghost" href="${s.url}" target="_blank" rel="noopener">${s.label} ↗</a>`).join("")}</div>`
+    : "";
+  document.getElementById("detailHeaderCard").innerHTML = `
+    <div class="card">
+      <div style="display:flex;align-items:center;gap:11px;margin-bottom:10px">
+        ${avatarHtml(coin)}
+        <div style="flex:1;min-width:0">
+          <div style="font-size:16px;font-weight:900">${coin.name} <span style="color:var(--muted)">$${coin.symbol}</span></div>
+          <div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap">${supplyBadge}<span class="pill pill-blue">0% TAX</span></div>
+        </div>
+      </div>
+      ${coin.description ? `<div style="font-size:12px;color:var(--muted);margin-bottom:10px">${coin.description}</div>` : ""}
+      <div class="grid-3">
+        <div class="stat-box"><div class="stat-lbl">Price</div><div class="stat-val">${coin.priceUsd > 0 ? fmtUsd(coin.priceUsd) : "New"}</div></div>
+        <div class="stat-box"><div class="stat-lbl">Liquidity</div><div class="stat-val">${fmtUsd(coin.liqUsd)}</div></div>
+        <div class="stat-box"><div class="stat-lbl">Supply</div><div class="stat-val">${fmtUnits(coin.supply || 0)}</div></div>
+      </div>
+      ${linksHtml}
+      <div style="margin-top:8px;font-size:11px;color:var(--muted)" class="mono">CA: ${coin.tokenAddress}</div>
+    </div>`;
+
+  const canManage = isCreatorOrAdmin(coin) && !coin.mintRevoked && !coin.fixedSupply;
+  document.getElementById("detailAdminBox").innerHTML = canManage ? `
+    <div class="card" style="border-color:rgba(255,209,102,.35)">
+      <div style="font-size:13px;font-weight:900;margin-bottom:8px">🪙 Admin Supply Controls</div>
+      <div class="grid-2">
+        <button class="btn btn-gold" onclick="openMintModal()">🪙 Mint More Coins</button>
+        <button class="btn btn-red" id="revokeMintBtn" onclick="revokeMintOnce()">🔒 Revoke Mint</button>
+      </div>
+    </div>` : "";
+
+  document.getElementById("detailTradeBox").innerHTML = buildTradeBoxHtml(coin, "detail");
+}
+
+function openMintModal() {
+  if (!state.selectedCoin || state.selectedCoin.mintRevoked) return;
+  document.getElementById("mintModalTitle").textContent = `🪙 Mint More $${state.selectedCoin.symbol}`;
+  document.getElementById("mintModal").classList.add("open");
+}
+function closeMintModal() { document.getElementById("mintModal").classList.remove("open"); }
+
+async function confirmMintMore() {
+  const coin = state.selectedCoin;
+  if (!coin || coin.mintRevoked) { closeMintModal(); return; }
+  const add = Number(document.getElementById("mintMoreAmt").value || 0);
+  if (!(add > 0)) { showToast("Enter valid mint amount"); return; }
+
+  coin.supply = Number(coin.supply || 0) + add;
+  persistCoinUpdate(coin);
+  closeMintModal();
+  renderDetail();
+  showToast(`🪙 Minted +${fmtUnits(add)} $${coin.symbol}!`);
+}
+
+async function revokeMintOnce() {
+  const coin = state.selectedCoin;
+  if (!coin || state.revokingMint) return;
+  if (coin.mintRevoked || coin.fixedSupply) {
+    showToast("🔒 Revoke Mint is one-time only — supply is already locked!");
+    return;
+  }
+  if (!confirm(`Permanently revoke mint for $${coin.symbol}? This can only be done ONCE and cannot be undone.`)) return;
+
+  state.revokingMint = true;
+  try {
+    coin.mintRevoked = true;
+    coin.fixedSupply = true;
+    coin.mintable = false;
+    await persistCoinUpdate(coin);
+    renderDetail();
+    showToast("🔒 Revoke Mint completed once — supply is permanently fixed!");
+  } finally {
+    state.revokingMint = false;
+  }
+}
+
+async function persistCoinUpdate(coin) {
+  const i = state.launchedCoins.findIndex(x => x.tokenAddress === coin.tokenAddress);
+  if (i >= 0) state.launchedCoins[i] = coin;
+  else state.launchedCoins.unshift(coin);
+  saveLaunchedLocal();
+
+  const p = state.pools.findIndex(x => x.tokenAddress === coin.tokenAddress);
+  if (p >= 0) state.pools[p] = coin;
+
+  await fetch(`${CONFIG.FIREBASE_RTDB}/launchedCoins/${safeDbKey(coin.tokenAddress)}.json`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(coin)
+  }).catch(() => {});
+}
+
+function setDetailTf(tf, agg, btn) {
+  state.chartTf = { tf, agg };
+  btn.parentElement.querySelectorAll(".tab-chip").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  if (state.selectedCoin) loadDetailChart(state.selectedCoin);
+}
+
+async function loadDetailChart(coin) {
+  const container = document.getElementById("detailChart");
+  if (!container || !window.LightweightCharts) return;
+  container.innerHTML = "";
+  const chart = window.LightweightCharts.createChart(container, {
+    width: container.clientWidth,
+    height: 230,
+    layout: { background: { color: "#0a0f19" }, textColor: "#7c8ba1" },
+    grid: { vertLines: { color: "#151d2e" }, horzLines: { color: "#151d2e" } },
+    timeScale: { timeVisible: true }
+  });
+  const series = chart.addCandlestickSeries({
+    upColor: "#00e676", downColor: "#ff4d6d", borderVisible: false, wickUpColor: "#00e676", wickDownColor: "#ff4d6d"
+  });
+  try {
+    const url = `https://api.geckoterminal.com/api/v2/networks/ton/pools/${coin.poolAddress}/ohlcv/${state.chartTf.tf}?aggregate=${state.chartTf.agg}&limit=60`;
+    const r = await fetch(url).then(x => x.json());
+    const list = (r?.data?.attributes?.ohlcv_list || []).map(c => ({
+      time: Number(c[0]), open: Number(c[1]), high: Number(c[2]), low: Number(c[3]), close: Number(c[4])
+    })).sort((a, b) => a.time - b.time);
+    if (list.length) series.setData(list);
+  } catch {}
+}
+
+function shareSelectedCoin() {
+  const c = state.selectedCoin;
+  if (!c) return;
+  const link = c.coinLink || `https://t.me/${CONFIG.BOT_USERNAME}?startapp=coin_${encodeURIComponent(c.tokenAddress)}`;
+  navigator.clipboard?.writeText(link);
+  showToast("Coin link copied!");
+}
+
+// Profile
+function renderProfile() {
+  const u = state.tgUser || {};
+  document.getElementById("profName").textContent = [u.first_name, u.last_name].filter(Boolean).join(" ") || "Telegram Trader";
+  document.getElementById("profHandle").textContent = `@${u.username || "trader"} • ${u.id || "guest"}`;
+  const pill = document.getElementById("profConnPill");
+  pill.textContent = state.wallet.connected ? "CONNECTED" : "NOT CONNECTED";
+  pill.className = `pill ${state.wallet.connected ? "pill-green" : "pill-red"}`;
+  document.getElementById("profTonBal").textContent = `${state.wallet.tonBalance.toFixed(3)} TON`;
+  document.getElementById("profUsdVal").textContent = fmtUsd(state.wallet.tonBalance * (state.tonUsd || 3.2));
+
+  const code = u.id || u.username || "trader";
+  document.getElementById("refLinkInput").value = `https://t.me/${CONFIG.BOT_USERNAME}?startapp=ref_${encodeURIComponent(code)}`;
+
+  const items = [...state.wallet.jettons.map(j => ({ ...j, held: true })), ...state.launchedCoins];
+  document.getElementById("profStockCount").textContent = String(items.length);
+  document.getElementById("profStockList").innerHTML = items.length
+    ? items.map(it => `
+      <div class="stat-box" style="margin-bottom:7px;display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="openCoinDetail('${it.tokenAddress}')">
+        <div>
+          <div style="font-weight:800;font-size:13px">${it.name} ($${it.symbol})</div>
+          <div style="font-size:11px;color:var(--muted)">${it.held ? `Held: ${fmtUnits(it.balanceHuman)}` : "Launched Coin"}</div>
+        </div>
+        <span class="pill pill-green">Trade →</span>
+      </div>`).join("")
+    : `<div style="font-size:12px;color:var(--muted)">Connect your TON wallet or launch a coin to view holdings here.</div>`;
+}
+
+function copyReferralLink() {
+  const inp = document.getElementById("refLinkInput");
+  inp.select();
+  navigator.clipboard?.writeText(inp.value);
+  showToast("Referral link copied!");
+}
+
+function handleStartParam() {
+  const qs = new URLSearchParams(window.location.search);
+  const startParam = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || qs.get("tgWebAppStartParam") || qs.get("startapp") || "";
+  if (startParam.startsWith("coin_")) {
+    const targetAddr = decodeURIComponent(startParam.slice(5));
+    const found = state.pools.find(p => p.tokenAddress === targetAddr || p.poolAddress === targetAddr);
+    if (found) openCoinDetail(found.tokenAddress);
+  }
+}
+
+window.addEventListener("DOMContentLoaded", async () => {
+  initTonConnect();
+  renderProfile();
+  await refreshAllMarkets(false);
+  handleStartParam();
+  setInterval(() => refreshAllMarkets(false), 30000);
+});
+</script>
+</body>
+</html>

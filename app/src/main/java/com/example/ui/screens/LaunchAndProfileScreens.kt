@@ -107,29 +107,22 @@ fun LaunchScreen(
                     border = BorderStroke(1.dp, BullishGreen.copy(alpha = 0.28f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = "🚀 Launch TON Coin",
-                                color = TextPrimary,
-                                fontSize = 15.5.sp,
-                                fontWeight = FontWeight.Black
-                            )
-                            PillBadge(text = "MINTABLE", tone = PillTone.GOLD)
-                            PillBadge(text = "0% TAX", tone = PillTone.GREEN)
-                        }
                         Text(
-                            text = "Supply is expandable after launch via 🪙 Mint More Coins on the coin's page until you choose 🔒 Revoke Mint.",
-                            color = TextMuted,
-                            fontSize = 11.5.sp,
-                            lineHeight = 16.sp
+                            text = "🚀 Launch TON Coin",
+                            color = TextPrimary,
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.Black,
+                            modifier = Modifier.weight(1f)
                         )
+                        PillBadge(text = "MINTABLE", tone = PillTone.GOLD)
+                        PillBadge(text = "0% TAX", tone = PillTone.GREEN)
                     }
                 }
             }
@@ -172,7 +165,7 @@ fun LaunchScreen(
             item {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        text = "Coin Image * (Photo Picker or HTTPS URL)",
+                        text = "Coin Image *",
                         color = TextMuted,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold
@@ -200,11 +193,17 @@ fun LaunchScreen(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             GhostButton(
-                                text = if (form.pickedImageUri.isNotBlank()) "📷 Change Photo" else "📷 Pick Image from Device",
+                                text = when {
+                                    form.isUploadingImage -> "⏳ Generating URL..."
+                                    form.pickedImageUri.isNotBlank() -> "📷 Change Photo"
+                                    else -> "📷 Pick Image"
+                                },
                                 onClick = {
-                                    photoPickerLauncher.launch(
-                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                    )
+                                    if (!form.isUploadingImage) {
+                                        photoPickerLauncher.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        )
+                                    }
                                 },
                                 modifier = Modifier.fillMaxWidth().testTag("launch_pick_image_button")
                             )
@@ -212,10 +211,14 @@ fun LaunchScreen(
                                 value = form.imageUrl,
                                 onValueChange = { v ->
                                     onUpdateForm {
-                                        it.copy(imageUrl = v, pickedImageUri = if (v.isNotBlank()) "" else it.pickedImageUri)
+                                        it.copy(
+                                            imageUrl = v,
+                                            pickedImageUri = if (v.isNotBlank() && v != it.uploadedGitHubUrl) "" else it.pickedImageUri,
+                                            imageUploadError = ""
+                                        )
                                     }
                                 },
-                                placeholder = { Text("Or HTTPS image URL", color = TextMuted, fontSize = 13.sp) },
+                                placeholder = { Text("https://...", color = TextMuted, fontSize = 13.sp) },
                                 singleLine = true,
                                 colors = fieldColors(),
                                 shape = RoundedCornerShape(10.dp),
@@ -223,34 +226,133 @@ fun LaunchScreen(
                             )
                         }
                     }
+                    if (form.isUploadingImage || form.imageUploadStatus.isNotBlank() || form.imageUploadError.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        val statusColor = when {
+                            form.imageUploadError.isNotBlank() -> BearishRed
+                            form.imageUploadStatus.isNotBlank() -> BullishGreen
+                            else -> BlueAccent
+                        }
+                        val statusMsg = when {
+                            form.isUploadingImage -> "⏳ Uploading photo & creating public HTTPS image URL..."
+                            form.imageUploadError.isNotBlank() -> "⚠️ Auto URL upload failed (${form.imageUploadError}) — paste an HTTPS URL or tap Pick Image again."
+                            else -> "✅ Image URL auto-generated! It will display everywhere after launch."
+                        }
+                        Text(
+                            text = statusMsg,
+                            color = statusColor,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            lineHeight = 14.sp
+                        )
+                    }
                 }
             }
 
             item {
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    LabeledInput(
-                        label = "Telegram Link (Optional)",
-                        value = form.telegramLink,
-                        onValueChange = { v -> onUpdateForm { it.copy(telegramLink = v) } },
-                        placeholder = "https://t.me/...",
-                        modifier = Modifier.weight(1f)
-                    )
-                    LabeledInput(
-                        label = "X Link (Optional)",
-                        value = form.xLink,
-                        onValueChange = { v -> onUpdateForm { it.copy(xLink = v) } },
-                        placeholder = "https://x.com/...",
-                        modifier = Modifier.weight(1f)
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Social Links",
+                            color = TextMuted,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        GhostButton(
+                            text = "+ Link",
+                            onClick = {
+                                onUpdateForm { st ->
+                                    st.copy(
+                                        extraLinks = st.extraLinks + com.example.data.model.SocialLink("", "")
+                                    )
+                                }
+                            },
+                            modifier = Modifier.testTag("launch_add_link_button")
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        LabeledInput(
+                            label = "Telegram",
+                            value = form.telegramLink,
+                            onValueChange = { v -> onUpdateForm { it.copy(telegramLink = v) } },
+                            placeholder = "https://t.me/...",
+                            modifier = Modifier.weight(1f)
+                        )
+                        LabeledInput(
+                            label = "X",
+                            value = form.xLink,
+                            onValueChange = { v -> onUpdateForm { it.copy(xLink = v) } },
+                            placeholder = "https://x.com/...",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    form.extraLinks.forEachIndexed { idx, link ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedTextField(
+                                value = link.label,
+                                onValueChange = { newLbl ->
+                                    onUpdateForm { st ->
+                                        st.copy(
+                                            extraLinks = st.extraLinks.mapIndexed { i, item ->
+                                                if (i == idx) item.copy(label = newLbl.take(20)) else item
+                                            }
+                                        )
+                                    }
+                                },
+                                placeholder = { Text("Label", color = TextMuted, fontSize = 12.sp) },
+                                singleLine = true,
+                                colors = fieldColors(),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.weight(0.36f).testTag("launch_extra_link_label_$idx")
+                            )
+                            OutlinedTextField(
+                                value = link.url,
+                                onValueChange = { newUrl ->
+                                    onUpdateForm { st ->
+                                        st.copy(
+                                            extraLinks = st.extraLinks.mapIndexed { i, item ->
+                                                if (i == idx) item.copy(url = newUrl) else item
+                                            }
+                                        )
+                                    }
+                                },
+                                placeholder = { Text("https://...", color = TextMuted, fontSize = 12.sp) },
+                                singleLine = true,
+                                colors = fieldColors(),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.weight(0.64f).testTag("launch_extra_link_url_$idx")
+                            )
+                            GhostButton(
+                                text = "✕",
+                                onClick = {
+                                    onUpdateForm { st ->
+                                        st.copy(extraLinks = st.extraLinks.filterIndexed { i, _ -> i != idx })
+                                    }
+                                },
+                                modifier = Modifier.testTag("launch_remove_link_$idx")
+                            )
+                        }
+                    }
                 }
             }
 
             item {
                 LabeledInput(
-                    label = "Token Address (Optional EQ...)",
+                    label = "Token Address",
                     value = form.tokenAddress,
                     onValueChange = { v -> onUpdateForm { it.copy(tokenAddress = v) } },
                     placeholder = "EQ...",
@@ -263,22 +365,14 @@ fun LaunchScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        LabeledInput(
-                            label = "Initial Supply (Mintable)",
-                            value = form.supply,
-                            onValueChange = { v -> onUpdateForm { it.copy(supply = v) } },
-                            placeholder = "1000000000",
-                            keyboardType = KeyboardType.Number
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Not fixed at launch — use 🪙 Mint More Coins on the coin page to add supply anytime, or 🔒 Revoke Mint to lock it permanently.",
-                            color = TextMuted,
-                            fontSize = 10.sp,
-                            lineHeight = 13.sp
-                        )
-                    }
+                    LabeledInput(
+                        label = "Initial Supply (Mint)",
+                        value = form.supply,
+                        onValueChange = { v -> onUpdateForm { it.copy(supply = v) } },
+                        placeholder = "1000000000",
+                        keyboardType = KeyboardType.Number,
+                        modifier = Modifier.weight(1f)
+                    )
                     LabeledInput(
                         label = "Decimals",
                         value = form.decimals,
@@ -292,10 +386,10 @@ fun LaunchScreen(
 
             item {
                 LabeledInput(
-                    label = "Initial Liquidity (TON, Optional)",
+                    label = "Initial Liquidity (TON)",
                     value = form.initialLiquidityTon,
                     onValueChange = { v -> onUpdateForm { it.copy(initialLiquidityTon = v) } },
-                    placeholder = "0 (add anytime later)",
+                    placeholder = "0",
                     keyboardType = KeyboardType.Decimal,
                     modifier = Modifier.fillMaxWidth()
                 )

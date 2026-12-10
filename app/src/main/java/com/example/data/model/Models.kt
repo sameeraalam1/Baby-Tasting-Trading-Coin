@@ -61,6 +61,12 @@ enum class TimeframeOption(val type: String, val aggregate: Int, val label: Stri
 }
 
 @Serializable
+data class SocialLink(
+    val label: String = "",
+    val url: String = ""
+)
+
+@Serializable
 data class CoinPool(
     val poolAddress: String = "",
     val tokenAddress: String = "",
@@ -82,6 +88,7 @@ data class CoinPool(
     val initialLiquidityTon: Double = 0.0,
     val telegramLink: String = "",
     val xLink: String = "",
+    val socialLinks: List<SocialLink> = emptyList(),
     val coinLink: String = "",
     val ownerId: String = "",
     val ownerTgId: String = "",

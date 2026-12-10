@@ -260,6 +260,14 @@ fun CoinDetailScreen(
                             if (TonUtils.isValidHttpsUrl(coin.xLink)) {
                                 LinkPill("𝕏 X ↗") { onOpenUrl(coin.xLink) }
                             }
+                            coin.socialLinks.filter {
+                                TonUtils.isValidHttpsUrl(it.url) &&
+                                    !it.url.equals(coin.telegramLink, ignoreCase = true) &&
+                                    !it.url.equals(coin.xLink, ignoreCase = true)
+                            }.forEach { social ->
+                                val lbl = social.label.ifBlank { TonUtils.inferSocialLabel(social.url) }
+                                LinkPill("$lbl ↗") { onOpenUrl(social.url) }
+                            }
                         }
                     }
                 }

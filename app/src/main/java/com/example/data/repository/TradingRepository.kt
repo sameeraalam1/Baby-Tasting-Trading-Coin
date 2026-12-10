@@ -396,6 +396,9 @@ class TradingRepository(
             mintRevoked = lockedForever,
             telegramLink = patch.telegramLink.ifBlank { base.telegramLink },
             xLink = patch.xLink.ifBlank { base.xLink },
+            socialLinks = (base.socialLinks + patch.socialLinks)
+                .filter { it.url.isNotBlank() }
+                .distinctBy { it.url.lowercase() },
             coinLink = patch.coinLink.ifBlank { base.coinLink }
         )
     }
