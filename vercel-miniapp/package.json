@@ -1,8 +1,0 @@
-{
-  "name": "baby-tasting-trading-coin-miniapp",
-  "version": "3.1.0",
-  "description": "Telegram Mini Web App for Baby Tasting Trading Coin on TON & Vercel",
-  "engines": {
-    "node": "26.x"
-  }
-}
